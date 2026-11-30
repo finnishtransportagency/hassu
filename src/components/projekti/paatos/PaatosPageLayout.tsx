@@ -67,7 +67,7 @@ const PaatosOhje: FunctionComponent<{ projekti: ProjektiLisatiedolla; paatosTyyp
             Esikatsele ja lähetä hyväksymispäätöksen kuulutus hyväksyttäväksi projektipäällikölle. Hyväksyntä on hyvä tehdä noin viikko
             ennen kuulutuksen julkaisua, jotta kunnat saavat tiedon kuulutuksesta ajoissa.
           </li>
-          {!isToiminnallinen && (
+          {!isToiminnallinen ? (
             <>
               <li>
                 Kuulutuksen julkaisupäivänä osalle kiinteistönomistajista ja muistuttajista lähtee automaattisesti ilmoitus
@@ -87,15 +87,19 @@ const PaatosOhje: FunctionComponent<{ projekti: ProjektiLisatiedolla; paatosTyyp
                 </StyledLink>{" "}
                 -sivulta.
               </li>
+              <li>
+                Voit hyödyntää lehti-ilmoituksen tilauksessa toimintajärjestelmästä löytyviä lehti-ilmoituksen{" "}
+                <ExternalStyledLink href="https://extranet.vayla.fi/share/proxy/alfresco/slingshot/node/content/workspace/SpacesStore/af1f0fea-c2c6-4a88-9f0f-eac2c61a88d7/Lehti-ilmoitusten%20mallitekstit.pptx?a=true">
+                  mallitekstejä.
+                </ExternalStyledLink>
+              </li>
+              <li>Vähäisessä menettelytavassa ei ole tarve julkaista ilmoitusta lehdessä.</li>
+            </>
+          ) : (
+            <>
+              <li>Toiminnallisen luokan muutoksen kuulutuksesta ei ole tarpeen julkaista lehti-ilmoitusta.</li>
             </>
           )}
-          <li>
-            Voit hyödyntää lehti-ilmoituksen tilauksessa toimintajärjestelmästä löytyviä lehti-ilmoituksen{" "}
-            <ExternalStyledLink href="https://extranet.vayla.fi/share/proxy/alfresco/slingshot/node/content/workspace/SpacesStore/af1f0fea-c2c6-4a88-9f0f-eac2c61a88d7/Lehti-ilmoitusten%20mallitekstit.pptx?a=true">
-              mallitekstejä.
-            </ExternalStyledLink>
-          </li>
-          <li>Vähäisessä menettelytavassa ei ole tarve julkaista ilmoitusta lehdessä.</li>
           {projekti.asianhallinta.inaktiivinen && (
             <li>Muistathan viedä kuulutuksen sekä muut järjestelmän luomat asiakirjat asianhallintaan.</li>
           )}
