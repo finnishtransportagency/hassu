@@ -51,7 +51,7 @@ export default function Suunnitelma({ aineistoKategoriat, ennakkoneuvottelu }: R
     <>
       <H4 variant="h3">Suunnitelma</H4>
       <p>
-        Tuo Projektivelhosta suunnitelman kansiot A–C tai 100–300. Suunnitelma jaotellaan automaattisesti selostusosaan, pääpiirustuksiin ja
+        Tuo Projektivelhosta kansiot A–C tai 100–300. Aineistot jaotellaan automaattisesti selostusosaan, pääpiirustuksiin ja
         informatiivisiin aineistoihin sekä näiden alikansioihin. Aineistoja on mahdollista järjestellä, siirtää alikansioista toiseen tai
         poistaa.
       </p>

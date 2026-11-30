@@ -165,55 +165,28 @@ function EnnakkoNeuvotteluLomake({ projekti }: { projekti: ProjektiLisatiedolla 
             <form>
               <Section>
                 <OhjelistaNotification onClose={ohjeetOnClose} open={ohjeetOpen}>
-                  {isToiminnallinen ? (
-                    <>
-                      <li>
-                        Tällä sivulla luodaan ennakkoneuvotteluun/ennakkotarkastukseen lähetettävän esityksen aineiston sisältö ja
-                        määritellään sen vastaanottajat. Vaihetta voi tarvittaessa käyttää myös suunnitelma-aineiston jakoon
-                        hyväksymisesityksen allekirjoittajalle.
-                      </li>
-                      <li>
-                        Järjestelmä luo ja lähettää vastaanottajille automaattisesti sähköpostiviestin, jonka linkkistä pääsee
-                        tarkastelemaan esityksen sisällön.
-                      </li>
-                      <li>
-                        Anna luotavalle linkille voimassaoloaika. Voimassaoloaika tarkoittaa sitä, että vastaanottajan on mahdollista
-                        tarkastella toimitettavan linkin sisältöä kyseiseen päivämäärään saakka. Linkin voimassaoloaikaa on mahdollista
-                        muuttaa jälkikäteen.
-                      </li>
-                      <li>Halutessasi voit kirjata lisätietoa vastaanottajalle.</li>
-                      <li>
-                        Tuo suunnitelma-aineisto Projektivelhosta ja vuorovaikutusaineistot omalta koneelta. Järjestelmä listaa
-                        automaattisesti nähtäville asettamisen kuulutuksen. Voit haluessasi tuoda myös muuta aineistoa.
-                      </li>
-                      <li>Lisää lähetettävälle aineistolle vastaanottajat.</li>
-                      <li>Aineiston sisältöä on mahdollista päivittää lähettämisen jälkeen.</li>
-                    </>
-                  ) : (
-                    <>
-                      <li>
-                        Tällä sivulla luodaan ennakkoneuvotteluun/ennakkotarkastukseen lähetettävän suunnitelman aineiston sisältö ja
-                        määritellään sen vastaanottajat. Vaihetta voi tarvittaessa käyttää myös suunnitelma-aineiston jakoon
-                        hyväksymisesityksen allekirjoittajalle.
-                      </li>
-                      <li>
-                        Järjestelmä luo ja lähettää vastaanottajille automaattisesti sähköpostiviestin, jonka linkkistä pääsee
-                        tarkastelemaan suunnitelman sisällön.
-                      </li>
-                      <li>
-                        Anna luotavalle linkille voimassaoloaika. Voimassaoloaika tarkoittaa sitä, että vastaanottajan on mahdollista
-                        tarkastella toimitettavan linkin sisältöä kyseiseen päivämäärään saakka. Linkin voimassaoloaikaa on mahdollista
-                        muuttaa jälkikäteen.
-                      </li>
-                      <li>Halutessasi voit kirjata lisätietoa vastaanottajalle.</li>
-                      <li>
-                        Tuo suunnitelma Projektivelhosta ja vuorovaikutusaineistot omalta koneelta. Järjestelmä listaa automaattisesti
-                        kuulutukset ja kutsun vuorovaikutukseen sekä maanomistajaluettelon. Voit haluessasi tuoda myös muuta aineistoa.
-                      </li>
-                      <li>Lisää lähetettävälle aineistolle vastaanottajat.</li>
-                      <li>Aineiston sisältöä on mahdollista päivittää lähettämisen jälkeen.</li>
-                    </>
-                  )}
+                  <li>
+                    Tällä sivulla luodaan ennakkoneuvotteluun/ennakkotarkastukseen lähetettävän hyväksymisesityksen aineiston sisältö ja
+                    määritellään sen vastaanottajat. Vaihetta voi tarvittaessa käyttää myös aineiston jakoon hyväksymisesityksen
+                    allekirjoittajalle.
+                  </li>
+                  <li>
+                    Järjestelmä luo ja lähettää vastaanottajille automaattisesti sähköpostiviestin, jonka linkistä pääsee tarkastelemaan
+                    hyväksymisesityksen sisällön.
+                  </li>
+                  <li>
+                    Anna luotavalle linkille voimassaoloaika. Voimassaoloaika tarkoittaa sitä, että vastaanottajan on mahdollista
+                    tarkastella toimitettavan linkin sisältöä kyseiseen päivämäärään saakka. Linkin voimassaoloaikaa on mahdollista muuttaa
+                    jälkikäteen.
+                  </li>
+                  <li>Halutessasi voit kirjata lisätietoa vastaanottajalle.</li>
+                  <li>
+                    Tuo aineistot Projektivelhosta ja {isToiminnallinen ? "" : "vuorovaikutusaineistot "}omalta koneelta. Järjestelmä listaa
+                    automaattisesti kuulutukset{isToiminnallinen ? "" : " ja kutsun vuorovaikutukseen sekä maanomistajaluettelon"}. Voit
+                    haluessasi tuoda myös muuta aineistoa.
+                  </li>
+                  <li>Lisää lähetettävälle aineistolle vastaanottajat.</li>
+                  <li>Aineiston sisältöä on mahdollista päivittää lähettämisen jälkeen.</li>
                 </OhjelistaNotification>
                 <H3 variant="h2">Aineistolinkin sisältö</H3>
                 <LinkinVoimassaoloaika ennakkoneuvottelu={true} />
