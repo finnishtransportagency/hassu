@@ -201,8 +201,8 @@ function EnnakkoNeuvotteluLomake({ projekti }: { projekti: ProjektiLisatiedolla 
                 <H4 variant="h3">Vuorovaikutus</H4>
                 <p>
                   {isToiminnallinen
-                    ? "Tuo omalta koneelta suunnitelmalle annetut mielipiteet ja lausunnot."
-                    : "Tuo omalta koneelta suunnitelmalle annetut muistutukset, lausunnot ja maanomistajaluettelo."}
+                    ? "Tuo omalta koneelta annetut mielipiteet ja lausunnot."
+                    : "Tuo omalta koneelta annetut muistutukset, lausunnot ja maanomistajaluettelo."}
                 </p>
                 <Muistutukset
                   kunnat={projekti.velho.kunnat}
@@ -224,6 +224,7 @@ function EnnakkoNeuvotteluLomake({ projekti }: { projekti: ProjektiLisatiedolla 
                   tuodut={projekti.ennakkoNeuvottelu?.tuodutTiedostot.kuulutuksetJaKutsu}
                   poisValitutTiedostot={projekti.ennakkoNeuvottelu?.poisValitutKuulutuksetJaKutsu}
                   ennakkoneuvottelu={true}
+                  isToiminnallinen={isToiminnallinen}
                 />
                 <H4 variant="h3">Muu tekninen aineisto</H4>
                 <p>Voit halutessasi tuoda muuta täydentävää teknistä aineistoa Projektivelhosta tai omalta koneelta.</p>

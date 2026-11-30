@@ -16,9 +16,16 @@ type Props = {
   tiedostot?: LadattuTiedostoNew[] | null;
   poisValitutTiedostot?: (LadattavaTiedosto | LadattuTiedostoNew | string)[] | null;
   ennakkoneuvottelu?: boolean;
+  isToiminnallinen?: boolean;
 };
 
-export default function KuulutuksetJaKutsu({ tuodut, tiedostot, poisValitutTiedostot, ennakkoneuvottelu }: Readonly<Props>): ReactElement {
+export default function KuulutuksetJaKutsu({
+  tuodut,
+  tiedostot,
+  poisValitutTiedostot,
+  ennakkoneuvottelu,
+  isToiminnallinen,
+}: Readonly<Props>): ReactElement {
   const hiddenInputRef = useRef<HTMLInputElement | null>();
   const { control, register, setValue } = useFormContext<HyvaksymisEsitysForm & EnnakkoneuvotteluForm>();
   const [valitutTiedostot, setValitutTiedostot] = useState<string[]>([]);
@@ -107,10 +114,10 @@ export default function KuulutuksetJaKutsu({ tuodut, tiedostot, poisValitutTiedo
 
   return (
     <>
-      <H4 variant="h3">Kuulutukset ja kutsu vuorovaikutukseen</H4>
+      <H4 variant="h3">Kuulutukset{isToiminnallinen ? "" : " ja kutsu vuorovaikutukseen"}</H4>
       <p>
-        Järjestelmä on tuonut alle automaattisesti kuulutukset ja kutsun vuorovaikutukseen. Voit halutessasi lisätä aineistoa omalta
-        koneeltasi.
+        Järjestelmä on tuonut alle automaattisesti kuulutukset{isToiminnallinen ? "" : " ja kutsun vuorovaikutukseen"}. Voit halutessasi
+        lisätä aineistoa omalta koneeltasi.
       </p>
 
       {ennakkoneuvottelu && tuodut && tuodut.length > 0 ? (

@@ -111,71 +111,33 @@ export default function HyvaksymisEsitysLomake({ hyvaksymisEsityksenTiedot }: Re
                         jos asianhallintajärjestelmässä on väärä toimenpide auki. <KatsoTarkemmatASHAOhjeetLink />
                       </li>
                     )}
-                  {isToiminnallinen ? (
-                    <>
-                      <li>
-                        Tällä sivulla luodaan hyväksymisesityksenä lähetettävän esityksen aineiston sisältö ja määritellään sen
-                        vastaanottajat. Järjestelmä luo ja lähettää vastaanottajille automaattisesti sähköpostiviestin, jonka linkistä
-                        pääsee tarkastelemaan ja lataamaan hyväksymisesityksen sisällön.
-                      </li>
-                      <li>
-                        Anna hyväksymisesitykseen toimitettavalle suunnitelmalle voimassaoloaika. Voimassaoloaika tarkoittaa sitä, että
-                        vastaanottajan on mahdollista tarkastella toimitettavan linkin sisältöä kyseiseen päivämäärään saakka. Linkin
-                        voimassaoloaikaa on mahdollista muuttaa jälkikäteen.
-                      </li>
-                      <li>Hyväksymisesityksen kiireellistä käsittelyä voi pyytää raksittamalla ”Pyydetään kiireellistä käsittelyä”.</li>
-                      <li>Halutessasi voit kirjata lisätietoa hyväksymisesityksestä vastaanottajalle.</li>
-                      <li>
-                        Tuo omalta koneelta allekirjoitettu hyväksymisesitys. Sisällytä Hyväksymisesitys-tiedostoon linkki
-                        hyväksymisesityksen aineistosta.
-                      </li>
-                      <li>
-                        Tuo suunnitelma-aineisto Projektivelhosta ja vuorovaikutusaineistot omalta koneelta. Järjestelmä listaa
-                        automaattisesti nähtäville asettamisen kuulutuksen hyväksymisesitykseen. Voit halutessasi tuoda myös muuta
-                        aineistoa.
-                      </li>
-                      <li>Lisää hyväksymisesitykselle vastaanottajat.</li>
-                      <li>
-                        Esikatsele hyväksymisesityksen sisältä ennen sen lähettämistä projektipäällikön hyväksyttäväksi. Projektipäällikön
-                        hyväksyntä lähettää hyväksymisesityksen automaattisesti sen vastaanottajille.
-                      </li>
-                      <li>Hyväksymisesityksen sisältöä on mahdollista päivittää jälkikäteen.</li>
-                    </>
-                  ) : (
-                    <>
-                      <li>
-                        Tällä sivulla luodaan hyväksymisesityksenä lähetettävän suunnitelman aineiston sisältö ja määritellään sen
-                        vastaanottajat. Järjestelmä luo ja lähettää vastaanottajille automaattisesti sähköpostiviestin, jonka linkistä
-                        pääsee tarkastelemaan ja lataamaan hyväksymisesityksen sisällön.
-                      </li>
-                      <li>
-                        Anna hyväksymisesitykseen toimitettavalle suunnitelmalle voimassaoloaika. Voimassaoloaika tarkoittaa sitä, että
-                        vastaanottajan on mahdollista tarkastella toimitettavan linkin sisältöä kyseiseen päivämäärään saakka. Linkin
-                        voimassaoloaikaa on mahdollista muuttaa jälkikäteen.
-                      </li>
-                      <li>
-                        Hyväksymisesityksen kiireellistä käsittelyä voi pyytää raksittamalla ”Pyydetään kiireellistä käsittelyä”.
-                        Kiireellistä käsittelyä tulee pyytää vain oikeasti kiireellisissä tilanteissa ja kiireellisyyden peruste tulee
-                        kirjata lisätiedot -kenttään.
-                      </li>
-                      <li>Halutessasi voit kirjata lisätietoa hyväksymisesityksestä vastaanottajalle.</li>
-                      <li>
-                        Tuo omalta koneelta allekirjoitettu hyväksymisesitys. Sisällytä Hyväksymisesitys-tiedostoon linkki
-                        hyväksymisesityksen aineistosta.
-                      </li>
-                      <li>
-                        Tuo suunnitelma Projektivelhosta ja vuorovaikutusaineistot omalta koneelta. Järjestelmä listaa automaattisesti
-                        kuulutukset ja kutsun vuorovaikutukseen sekä maanomistajaluettelon hyväksymisesitykseen. Voit haluessasi tuoda myös
-                        muuta aineistoa.
-                      </li>
-                      <li>Lisää hyväksymisesitykselle vastaanottajat.</li>
-                      <li>
-                        Esikatsele hyväksymisesityksen sisältä ennen sen lähettämistä projektipäällikön hyväksyttäväksi. Projektipäällikön
-                        hyväksyntä lähettää hyväksymisesityksen automaattisesti sen vastaanottajille.
-                      </li>
-                      <li>Hyväksymisesityksen sisältöä on mahdollista päivittää jälkikäteen.</li>
-                    </>
-                  )}
+                  <li>
+                    Tällä sivulla luodaan hyväksymisesityksen sisältö ja määritellään sen vastaanottajat. Järjestelmä luo ja lähettää
+                    vastaanottajille automaattisesti sähköpostiviestin, jonka linkistä pääsee tarkastelemaan ja lataamaan
+                    hyväksymisesityksen sisällön.
+                  </li>
+                  <li>
+                    Anna luotavalle linkille voimassaoloaika. Voimassaoloaika tarkoittaa sitä, että vastaanottajan on mahdollista
+                    tarkastella toimitettavan linkin sisältöä kyseiseen päivämäärään saakka. Linkin voimassaoloaikaa on mahdollista muuttaa
+                    jälkikäteen.
+                  </li>
+                  <li>Hyväksymisesityksen kiireellistä käsittelyä voi pyytää raksittamalla ”Pyydetään kiireellistä käsittelyä”.</li>
+                  <li>Halutessasi voit kirjata lisätietoa hyväksymisesityksestä vastaanottajalle.</li>
+                  <li>
+                    Tuo omalta koneelta allekirjoitettu hyväksymisesitys. Sisällytä Hyväksymisesitys-tiedostoon linkki hyväksymisesityksen
+                    aineistosta.
+                  </li>
+                  <li>
+                    Tuo aineistot Projektivelhosta ja {isToiminnallinen ? "" : "vuorovaikutusaineistot "}omalta koneelta. Järjestelmä listaa
+                    automaattisesti kuulutukset{isToiminnallinen ? "" : " ja kutsun vuorovaikutukseen sekä maanomistajaluettelon"}. Voit
+                    haluessasi tuoda myös muuta aineistoa.
+                  </li>
+                  <li>Lisää hyväksymisesitykselle vastaanottajat.</li>
+                  <li>
+                    Esikatsele hyväksymisesityksen sisältö ennen sen lähettämistä projektipäällikön hyväksyttäväksi. Projektipäällikön
+                    hyväksyntä lähettää hyväksymisesityksen automaattisesti sen vastaanottajille.
+                  </li>
+                  <li>Hyväksymisesityksen sisältöä on mahdollista päivittää jälkikäteen.</li>
                 </OhjelistaNotification>
                 {hyvaksymisEsityksenTiedot.hyvaksymisEsitys?.palautusSyy && (
                   <Notification type={NotificationType.WARN}>
@@ -198,8 +160,8 @@ export default function HyvaksymisEsitysLomake({ hyvaksymisEsityksenTiedot }: Re
                 <H4 variant="h3">Vuorovaikutus</H4>
                 <p>
                   {isToiminnallinen
-                    ? "Tuo omalta koneelta suunnitelmalle annetut mielipiteet ja lausunnot."
-                    : "Tuo omalta koneelta suunnitelmalle annetut muistutukset, lausunnot ja maanomistajaluettelo."}
+                    ? "Tuo omalta koneelta annetut mielipiteet ja lausunnot."
+                    : "Tuo omalta koneelta annetut muistutukset, lausunnot ja maanomistajaluettelo."}
                 </p>
                 <Muistutukset
                   kunnat={hyvaksymisEsityksenTiedot.perustiedot.kunnat}
@@ -216,6 +178,7 @@ export default function HyvaksymisEsitysLomake({ hyvaksymisEsityksenTiedot }: Re
                 <KuulutuksetJaKutsu
                   tiedostot={hyvaksymisEsityksenTiedot.hyvaksymisEsitys?.kuulutuksetJaKutsu}
                   tuodut={hyvaksymisEsityksenTiedot.tuodutTiedostot.kuulutuksetJaKutsu}
+                  isToiminnallinen={isToiminnallinen}
                 />
                 <H4 variant="h3">Muu tekninen aineisto</H4>
                 <p>
