@@ -108,16 +108,14 @@ class AloituskuulutusHyvaksyntaEmailSender extends KuulutusHyvaksyntaEmailSender
         }
       }
 
-      // saveEmailAsFile must be called before sendEmail: MailComposer (saveEmailAsFile) and nodemailer (sendEmail)
-      // both read attachment streams, and a stream can only be read once (nodemailer 10.5.0+)
+      const sentMessageInfo = await emailClient.sendEmail(emailOptionsLahetekirje);
+
       aloituskuulutus.lahetekirje = await saveEmailAsFile(
         projekti.oid,
         new ProjektiPaths(projekti.oid).aloituskuulutus(aloituskuulutus),
         emailOptionsLahetekirje,
         AsiakirjaTyyppi.ALOITUSKUULUTUS_LAHETEKIRJE
       );
-
-      const sentMessageInfo = await emailClient.sendEmail(emailOptionsLahetekirje);
 
       const aikaleima = localDateTimeString();
       aloituskuulutus.ilmoituksenVastaanottajat?.kunnat?.map((kunta) => examineEmailSentResults(kunta, sentMessageInfo, aikaleima));

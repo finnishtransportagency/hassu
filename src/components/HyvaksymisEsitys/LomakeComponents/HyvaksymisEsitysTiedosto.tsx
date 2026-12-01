@@ -43,8 +43,8 @@ export default function HyvaksymisEsitysTiedosto({
       <H4 variant="h3">Hyväksymisesitys</H4>
       <p>
         {ennakkoneuvottelu
-          ? "Tuo omalta koneelta suunnitelman hyväksymisesitys tai sen luonnos. Kohdan voi jättää tyhjäksi, jos esitystä ei ole vielä laadittu."
-          : "Tuo omalta koneeltasi suunnitelman allekirjoitettu hyväksymisesitys."}
+          ? "Tuo omalta koneelta hyväksymisesitys tai sen luonnos. Kohdan voi jättää tyhjäksi, jos esitystä ei ole vielä laadittu."
+          : "Tuo omalta koneeltasi allekirjoitettu hyväksymisesitys."}
       </p>
       {!!fields?.length && (
         <TiedostoInputNewTable

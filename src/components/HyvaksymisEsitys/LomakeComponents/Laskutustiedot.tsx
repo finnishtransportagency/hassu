@@ -19,7 +19,7 @@ export default function Laskutustiedot(props: Readonly<{ perustiedot: ProjektinP
       <div>
         <Grid component="dl" container spacing={4} columns={2} sx={{ maxWidth: "700px", dt: { fontWeight: 700, marginBottom: 2 } }}>
           <Grid item xs={2} lg={1}>
-            <dt>Suunnitelman nimi</dt>
+            <dt>Hyväksymisesityksen nimi</dt>
             <dd>{perustiedot.suunnitelmanNimi ?? "-"}</dd>
           </Grid>
           <Grid item xs={2} lg={1}>
