@@ -83,7 +83,7 @@ export class S3Mock {
     // "Content stream was already read" errors.
     this.s3Mock.on(GetObjectCommand).callsFake(() => ({
       ...rest,
-      Body: Readable.from(""),
+      Body: Readable.from(Buffer.from("")),
     }));
   }
 }
