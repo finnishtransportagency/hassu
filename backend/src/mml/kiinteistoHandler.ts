@@ -2,7 +2,7 @@
 import { SQSEvent } from "aws-lambda";
 import { setupLambdaMonitoring, wrapXRayAsync } from "../aws/monitoring";
 import { auditLog, log, setLogContextOid } from "../logger";
-import { MmlClient, MmlKiinteisto, createMmlClient } from "./mmlClient";
+import { Karttarajaus, MmlClient, MmlKiinteisto, createMmlClient } from "./mmlClient";
 import { parameters } from "../aws/parameters";
 import { getVaylaUser, identifyMockUser, requirePermissionMuokkaa } from "../user/userService";
 import { getDynamoDBDocumentClient } from "../aws/client";
@@ -40,32 +40,73 @@ import { adaptOmistajaToIndex } from "../projektiSearch/omistajaSearch/kiinteist
 proj4.defs("EPSG:3067", "+proj=utm +zone=35 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs +type=crs");
 const etrs2wgs = proj4("EPSG:3067", "WGS84");
 
-async function laskeBbox(oid: string): Promise<number[]> {
+async function lueKarttarajaus(oid: string): Promise<Karttarajaus> {
   const s3Key = new ProjektiPaths(oid).yllapitoFullPath + "/karttarajaus/karttarajaus.geojson";
   const { Body } = await getS3Client().send(new GetObjectCommand({ Bucket: config.yllapitoBucketName, Key: s3Key }));
   if (!(Body instanceof Readable)) throw new Error("Karttarajauksen lukeminen epäonnistui");
   const buffer = await streamToBuffer(Body);
-  const geojson = JSON.parse(buffer.toString("utf-8"));
-  let minLon = Infinity,
-    minLat = Infinity,
-    maxLon = -Infinity,
-    maxLat = -Infinity;
-  function processCoords(coords: unknown): void {
-    if (Array.isArray(coords) && typeof coords[0] === "number") {
-      const [wgsLon, wgsLat] = etrs2wgs.forward(coords as number[]);
-      if (wgsLon < minLon) minLon = wgsLon;
-      if (wgsLat < minLat) minLat = wgsLat;
-      if (wgsLon > maxLon) maxLon = wgsLon;
-      if (wgsLat > maxLat) maxLat = wgsLat;
-    } else if (Array.isArray(coords)) {
-      coords.forEach(processCoords);
+  const geojson: unknown = JSON.parse(buffer.toString("utf-8"));
+  const polygons: Karttarajaus = [];
+
+  function transformPolygon(coordinates: unknown): number[][][] {
+    if (!Array.isArray(coordinates)) throw new Error("Karttarajauksen Polygon-geometria on virheellinen");
+
+    return coordinates.map((ring: unknown) => {
+      if (!Array.isArray(ring)) throw new Error("Karttarajauksen rengas on virheellinen");
+
+      return ring.map((position: unknown) => {
+        if (!Array.isArray(position) || typeof position[0] !== "number" || typeof position[1] !== "number") {
+          throw new Error("Karttarajauksen koordinaatti on virheellinen");
+        }
+        // Tallennettu karttarajaus on EPSG:3067; MML:n CQL2-filterin oletus on CRS84 (lon, lat).
+        return etrs2wgs.forward([position[0], position[1]]);
+      });
+    });
+  }
+
+  function collectGeometry(geometry: unknown): void {
+    if (!geometry || typeof geometry !== "object") return;
+
+    const value = geometry as {
+      type?: string;
+      coordinates?: unknown;
+      geometries?: unknown[];
+    };
+
+    if (value.type === "Polygon") {
+      polygons.push({ type: "Polygon", coordinates: transformPolygon(value.coordinates) });
+    } else if (value.type === "MultiPolygon" && Array.isArray(value.coordinates)) {
+      for (const coordinates of value.coordinates) {
+        polygons.push({ type: "Polygon", coordinates: transformPolygon(coordinates) });
+      }
+    } else if (value.type === "GeometryCollection" && Array.isArray(value.geometries)) {
+      value.geometries.forEach(collectGeometry);
     }
   }
-  const features = geojson.features ?? (geojson.type === "Feature" ? [geojson] : [{ geometry: geojson }]);
-  for (const feat of features) {
-    if (feat.geometry?.coordinates) processCoords(feat.geometry.coordinates);
+
+  if (!geojson || typeof geojson !== "object") {
+    throw new Error("Karttarajauksen GeoJSON on virheellinen");
   }
-  return [minLon, minLat, maxLon, maxLat];
+
+  const root = geojson as { type?: string; features?: unknown[]; geometry?: unknown };
+
+  if (root.type === "FeatureCollection" && Array.isArray(root.features)) {
+    for (const feature of root.features) {
+      if (feature && typeof feature === "object") {
+        collectGeometry((feature as { geometry?: unknown }).geometry);
+      }
+    }
+  } else if (root.type === "Feature") {
+    collectGeometry(root.geometry);
+  } else {
+    collectGeometry(geojson);
+  }
+
+  if (polygons.length === 0) {
+    throw new Error("Karttarajauksesta ei löytynyt Polygon- tai MultiPolygon-geometriaa");
+  }
+
+  return polygons;
 }
 
 export type OmistajaHakuEvent = {
@@ -165,11 +206,11 @@ const handlerFactory = (event: SQSEvent) => async () => {
         auditLog.info("Haettu lainhuutotiedot kiinteistöille", { kiinteistotunnukset: hakuEvent.kiinteistotunnukset });
         const yhteystiedot = await client.haeYhteystiedot(hakuEvent.kiinteistotunnukset, hakuEvent.uid);
         auditLog.info("Haettu yhteystiedot kiinteistöille", { kiinteistotunnukset: hakuEvent.kiinteistotunnukset });
-        const bbox = await laskeBbox(hakuEvent.oid);
-        const tiekunnat = await client.haeTiekunnat(bbox, hakuEvent.uid);
-        auditLog.info("Haettu tiekuntatiedot bbox:llä", { bbox });
-        const rantakunnat = await client.haeRantakunnat(bbox, hakuEvent.uid);
-        auditLog.info("Haettu rantakuntatiedot bbox:llä", { bbox });
+        const karttarajaus = await lueKarttarajaus(hakuEvent.oid);
+        const tiekunnat = await client.haeTiekunnat(karttarajaus, hakuEvent.uid);
+        auditLog.info("Haettu tiekuntatiedot karttarajauksella", { polygonCount: karttarajaus.length });
+        const rantakunnat = await client.haeRantakunnat(karttarajaus, hakuEvent.uid);
+        auditLog.info("Haettu rantakuntatiedot karttarajauksella", { polygonCount: karttarajaus.length });
         const yhteisalueetTunnukset = await client.haeYhteisalueet(hakuEvent.kiinteistotunnukset, hakuEvent.uid);
         auditLog.info("Haettu yhteisaluetiedot kiinteistöille", { kiinteistotunnukset: hakuEvent.kiinteistotunnukset });
         const uudetYhteisalueTunnukset = yhteisalueetTunnukset
@@ -182,8 +223,8 @@ const handlerFactory = (event: SQSEvent) => async () => {
             ])
           : [[], []];
         auditLog.info("Haettu yhteisalueiden omistajatiedot", { tunnukset: uudetYhteisalueTunnukset });
-        const maaraalat = await client.haeMaaraalat(bbox, hakuEvent.uid, undefined, hakuEvent.kiinteistotunnukset);
-        auditLog.info("Haettu määräalatiedot bbox:llä", { bbox });
+        const maaraalat = await client.haeMaaraalat(karttarajaus, hakuEvent.uid, undefined, hakuEvent.kiinteistotunnukset);
+        auditLog.info("Haettu määräalatiedot karttarajauksella", { polygonCount: karttarajaus.length });
         let kiinteistoOmistajaCount = 0;
         kiinteistot.forEach((k) => (kiinteistoOmistajaCount = kiinteistoOmistajaCount + k.omistajat.length));
         let yhteystietoOmistajaCount = 0;
