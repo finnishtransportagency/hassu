@@ -41,6 +41,9 @@ describe("emailHandler", () => {
   let saveProjektiStub: sinon.SinonStub;
   let publishProjektiFileStub: sinon.SinonStub;
   let synchronizeProjektiFilesStub: sinon.SinonStub;
+  let isAsianhallintaIntegrationEnabledStub: sinon.SinonStub;
+  let isUspaIntegrationEnabledStub: sinon.SinonStub;
+  let isSuomiFiViestitIntegrationEnabledStub: sinon.SinonStub;
   let fixture: ProjektiFixture;
   let personSearchFixture: PersonSearchFixture;
 
@@ -57,8 +60,10 @@ describe("emailHandler", () => {
     saveProjektiStub = sinon.stub(projektiDatabase, "saveProjekti").resolves();
     publishProjektiFileStub = sinon.stub(fileService, "publishProjektiFile");
     synchronizeProjektiFilesStub = sinon.stub(projektiSchedulerService, "synchronizeProjektiFiles");
-    sinon.stub(parameters, "isAsianhallintaIntegrationEnabled").returns(Promise.resolve(false));
-    sinon.stub(parameters, "isUspaIntegrationEnabled").returns(Promise.resolve(false));
+    sinon.stub(projektiSchedulerService, "updateProjektiSynchronizationSchedule").resolves();
+    isAsianhallintaIntegrationEnabledStub = sinon.stub(parameters, "isAsianhallintaIntegrationEnabled");
+    isUspaIntegrationEnabledStub = sinon.stub(parameters, "isUspaIntegrationEnabled");
+    isSuomiFiViestitIntegrationEnabledStub = sinon.stub(parameters, "isSuomiFiViestitIntegrationEnabled");
     sinon.stub(eventSqsClient, "zipLausuntoPyyntoAineisto");
     mockSaveProjektiToVelho(new VelhoStub());
   });
@@ -83,7 +88,7 @@ describe("emailHandler", () => {
       ])
     );
     s3Mock.mockGetObject({
-      Body: Readable.from(""),
+      Body: Readable.from(Buffer.from("")),
       ContentType: "application/pdf",
     } as GetObjectCommandOutput);
   });
@@ -111,7 +116,7 @@ describe("emailHandler", () => {
       // callsFake creates a new Readable per call; resolves would reuse the same stream instance
       // causing "Content stream was already read" with nodemailer 10.5.0+
       s3Mock.s3Mock.on(GetObjectCommand).callsFake(() => ({
-        Body: Readable.from(""),
+        Body: Readable.from(Buffer.from("")),
         ContentType: "application/pdf",
       }));
 
@@ -131,7 +136,7 @@ describe("emailHandler", () => {
       // callsFake creates a new Readable per call; resolves would reuse the same stream instance
       // causing "Content stream was already read" with nodemailer 10.5.0+
       s3Mock.s3Mock.on(GetObjectCommand).callsFake(() => ({
-        Body: Readable.from(""),
+        Body: Readable.from(Buffer.from("")),
         ContentType: "application/pdf",
       }));
 
@@ -191,7 +196,7 @@ describe("emailHandler", () => {
       publishProjektiFileStub.resolves();
       synchronizeProjektiFilesStub.resolves();
       putNahtavillaoloKuulutusJulkaisuStub.resolves();
-      s3Mock.s3Mock.on(GetObjectCommand).callsFake(() => ({ Body: Readable.from(""), ContentType: "application/pdf" }));
+      s3Mock.s3Mock.on(GetObjectCommand).callsFake(() => ({ Body: Readable.from(Buffer.from("")), ContentType: "application/pdf" }));
 
       await expect(nahtavillaoloTilaManager.approve(projekti, UserFixture.hassuATunnus1)).to.eventually.be.fulfilled;
       expectAwsCalls("s3Mock", s3Mock.s3Mock.calls());
@@ -242,7 +247,7 @@ describe("emailHandler", () => {
         publishProjektiFileStub.resolves();
         synchronizeProjektiFilesStub.resolves();
         putNahtavillaoloKuulutusJulkaisuStub.resolves();
-        s3Mock.s3Mock.on(GetObjectCommand).callsFake(() => ({ Body: Readable.from(""), ContentType: "application/pdf" }));
+        s3Mock.s3Mock.on(GetObjectCommand).callsFake(() => ({ Body: Readable.from(Buffer.from("")), ContentType: "application/pdf" }));
         await expect(nahtavillaoloTilaManager.approve(projekti, UserFixture.pekkaProjari)).to.eventually.be.fulfilled;
         expectAwsCalls("s3Mock", s3Mock.s3Mock.calls());
 
@@ -278,7 +283,7 @@ describe("emailHandler", () => {
       publishProjektiFileStub.resolves();
       synchronizeProjektiFilesStub.resolves();
       putJulkaisutStub.resolves();
-      s3Mock.s3Mock.on(GetObjectCommand).callsFake(() => ({ Body: Readable.from(""), ContentType: "application/pdf" }));
+      s3Mock.s3Mock.on(GetObjectCommand).callsFake(() => ({ Body: Readable.from(Buffer.from("")), ContentType: "application/pdf" }));
 
       await expect(hyvaksymisPaatosVaiheTilaManager.approve(toiminnallinenProjekti, UserFixture.hassuATunnus1)).to.eventually.be.fulfilled;
 
@@ -294,7 +299,7 @@ describe("emailHandler", () => {
       publishProjektiFileStub.resolves();
       synchronizeProjektiFilesStub.resolves();
       putJulkaisutStub.resolves();
-      s3Mock.s3Mock.on(GetObjectCommand).callsFake(() => ({ Body: Readable.from(""), ContentType: "application/pdf" }));
+      s3Mock.s3Mock.on(GetObjectCommand).callsFake(() => ({ Body: Readable.from(Buffer.from("")), ContentType: "application/pdf" }));
 
       console.log(projekti.hyvaksymisPaatosVaiheJulkaisut);
 
@@ -347,7 +352,7 @@ describe("emailHandler", () => {
         publishProjektiFileStub.resolves();
         synchronizeProjektiFilesStub.resolves();
         putJulkaisutStub.resolves();
-        s3Mock.s3Mock.on(GetObjectCommand).callsFake(() => ({ Body: Readable.from(""), ContentType: "application/pdf" }));
+        s3Mock.s3Mock.on(GetObjectCommand).callsFake(() => ({ Body: Readable.from(Buffer.from("")), ContentType: "application/pdf" }));
         await expect(hyvaksymisPaatosVaiheTilaManager.approve(projekti, UserFixture.pekkaProjari)).to.eventually.be.fulfilled;
         expectAwsCalls("s3Mock", s3Mock.s3Mock.calls());
 
