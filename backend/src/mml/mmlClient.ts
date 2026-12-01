@@ -1,12 +1,14 @@
 // Contains code generated or recommended by Amazon Q
 import axios from "axios";
+import type { AxiosResponse } from "axios";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore
 import { parseStringPromise as parseString } from "xml2js";
 import { auditLog, log } from "../logger";
 import { chunkArray } from "../database/chunkArray";
-import { Feature, FeatureCollection } from "geojson";
+import type { Feature, FeatureCollection, Geometry } from "geojson";
 import lookup from "country-code-lookup";
+import booleanIntersects from "@turf/boolean-intersects";
 
 type Yhteystieto = {
   jakeluosoite?: string | null;
@@ -37,11 +39,11 @@ export type MmlKiinteisto = {
 export type MmlClient = {
   haeLainhuutotiedot: (kiinteistotunnukset: string[], uid: string, debug?: boolean) => Promise<MmlKiinteisto[]>;
   haeYhteystiedot: (kiinteistotunnukset: string[], uid: string, debug?: boolean) => Promise<MmlKiinteisto[]>;
-  haeTiekunnat: (bbox: number[], uid: string, debug?: boolean, skipYhteystiedot?: boolean) => Promise<MmlKiinteisto[]>;
-  haeRantakunnat: (bbox: number[], uid: string, debug?: boolean, skipYhteystiedot?: boolean) => Promise<MmlKiinteisto[]>;
+  haeTiekunnat: (karttarajaus: Karttarajaus, uid: string, debug?: boolean, skipYhteystiedot?: boolean) => Promise<MmlKiinteisto[]>;
+  haeRantakunnat: (karttarajaus: Karttarajaus, uid: string, debug?: boolean, skipYhteystiedot?: boolean) => Promise<MmlKiinteisto[]>;
   haeYhteisalueet: (kiinteistotunnukset: string[], uid: string, debug?: boolean) => Promise<MmlKiinteisto[]>;
   haeMaaraalat: (
-    bbox: number[],
+    karttarajaus: Karttarajaus,
     uid: string,
     debug?: boolean,
     excludeKiinteistotunnukset?: string[],
@@ -56,6 +58,9 @@ export type MmlOptions = {
   ogcApiKey: string;
   ogcApiExamples: string;
 };
+
+export type Karttarajaus = Geometry[];
+type TurfGeometry = Exclude<Geometry, { type: "GeometryCollection" }>;
 
 const TIMEOUT = 120000;
 const MAX = 100;
@@ -72,6 +77,101 @@ function isUnknownCollectionError(e: unknown): boolean {
     });
   }
   return isUnknown;
+}
+
+type MmlFeatureCollection = FeatureCollection & {
+  links?: Array<{
+    rel?: string;
+    href: string;
+  }>;
+};
+
+function puraGeometriat(geometry: Geometry): TurfGeometry[] {
+  if (geometry.type === "GeometryCollection") {
+    return geometry.geometries.flatMap(puraGeometriat);
+  }
+
+  return [geometry];
+}
+
+function kerääKoordinaatit(value: unknown, result: number[][] = []): number[][] {
+  if (Array.isArray(value) && value.length >= 2 && typeof value[0] === "number" && typeof value[1] === "number") {
+    result.push([value[0], value[1]]);
+  } else if (Array.isArray(value)) {
+    for (const child of value) {
+      kerääKoordinaatit(child, result);
+    }
+  }
+
+  return result;
+}
+
+function laskeBbox(geometry: TurfGeometry): string {
+  const coordinates = kerääKoordinaatit("coordinates" in geometry ? geometry.coordinates : []);
+
+  if (coordinates.length === 0) {
+    throw new Error(`Geometrialla ${geometry.type} ei ole koordinaatteja`);
+  }
+
+  const xs = coordinates.map(([x]) => x);
+  const ys = coordinates.map(([, y]) => y);
+
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].join(",");
+}
+
+function leikkaaRajauksenKanssa(featureGeometry: Geometry, rajaus: Geometry): boolean {
+  const featureParts = puraGeometriat(featureGeometry);
+  const rajausParts = puraGeometriat(rajaus);
+
+  return featureParts.some((featurePart) => rajausParts.some((rajausPart) => booleanIntersects(featurePart, rajausPart)));
+}
+
+async function haeGeojsonKarttarajauksella(
+  options: MmlOptions,
+  collection: string,
+  rajaukset: Karttarajaus,
+  uid: string,
+  lisaparametrit: Record<string, string> = {}
+): Promise<MmlFeatureCollection> {
+  const tulokset = new Map<string, Feature>();
+
+  for (const rajaus of rajaukset) {
+    for (const rajausosa of puraGeometriat(rajaus)) {
+      const bbox = laskeBbox(rajausosa);
+      let url = `${options.ogcEndpoint}/collections/${collection}/items` + `?bbox=${encodeURIComponent(bbox)}`;
+
+      for (const [key, value] of Object.entries(lisaparametrit)) {
+        url += `&${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
+      }
+
+      while (url) {
+        const response: AxiosResponse<MmlFeatureCollection> = await axios.get<MmlFeatureCollection>(url, {
+          headers: {
+            "x-api-key": options.ogcApiKey,
+            enduserid: uid,
+          },
+          timeout: TIMEOUT,
+        });
+
+        const page: MmlFeatureCollection = response.data;
+
+        for (const feature of page.features ?? []) {
+          if (feature.geometry && leikkaaRajauksenKanssa(feature.geometry, rajausosa)) {
+            const id = String(feature.id ?? JSON.stringify(feature.geometry));
+            tulokset.set(id, feature);
+          }
+        }
+
+        const nextLink = page.links?.find((link) => link.rel === "next");
+        url = nextLink?.href ?? "";
+      }
+    }
+  }
+
+  return {
+    type: "FeatureCollection",
+    features: [...tulokset.values()],
+  };
 }
 
 export function createMmlClient(options: MmlOptions): MmlClient {
@@ -225,30 +325,31 @@ export function createMmlClient(options: MmlOptions): MmlClient {
       }
       return all;
     },
-    haeTiekunnat: async (bbox, uid, debug = false, skipYhteystiedot = false) => {
+    haeTiekunnat: async (karttarajaus, uid, debug = false, skipYhteystiedot = false) => {
       const yhteystiedot: MmlKiinteisto[] = [];
       const tiekuntaMap = new Map<number, Omistaja>();
-      const bboxParam = bbox.join(",");
-      const url = options.ogcEndpoint + "/collections/KayttooikeusyksikonOsanSijaintitiedot/items?bbox=" + bboxParam + "&tiekunnallisuus=1";
-      log.info("haeTiekunnat url: " + url);
-      auditLog.info("Tiekuntien haku bbox:llä", { bbox });
+
+      log.info("haeTiekunnat karttarajauksella", { polygonCount: karttarajaus.length });
+      auditLog.info("Tiekuntien haku karttarajauksella", { polygonCount: karttarajaus.length });
+
       try {
-        const response = await axios.get(url, {
-          headers: { "x-api-key": options.ogcApiKey, enduserid: uid },
-          timeout: TIMEOUT,
+        const geojson = await haeGeojsonKarttarajauksella(options, "KayttooikeusyksikonOsanSijaintitiedot", karttarajaus, uid, {
+          tiekunnallisuus: "1",
         });
         if (debug) {
-          console.log("rawdata: %s", JSON.stringify(response.data));
+          console.log("rawdata: %s", JSON.stringify(geojson));
         }
-        const geojson = response.data as FeatureCollection | undefined;
         const kayttooikeusyksikkotunnukset = [
           ...new Set(
-            (geojson?.features ?? [])
+            (geojson.features ?? [])
               .map((f) => f.properties?.kayttooikeusyksikkotunnus as string | undefined)
               .filter((t): t is string => !!t)
           ),
         ];
-        log.info("haeTiekunnat bbox-haun tulos", { count: kayttooikeusyksikkotunnukset.length, tunnukset: kayttooikeusyksikkotunnukset });
+        log.info("haeTiekunnat karttarajauksen tulos", {
+          count: kayttooikeusyksikkotunnukset.length,
+          tunnukset: kayttooikeusyksikkotunnukset,
+        });
         for (const kyselytunnukset of chunkArray(kayttooikeusyksikkotunnukset, MAX)) {
           const perustiedotUrl =
             options.ogcEndpoint +
@@ -287,14 +388,17 @@ export function createMmlClient(options: MmlOptions): MmlClient {
         }
       } catch (e) {
         if (isUnknownCollectionError(e)) {
-          log.warn("haeTiekunnat: KayttooikeusyksikonOsanSijaintitiedot-kokoelma ei ole saatavilla, palautetaan tyhjä lista");
+          log.warn("haeTiekunnat: käyttöoikeusyksikön osien sijaintikokoelma ei ole saatavilla, palautetaan tyhjä lista");
           return yhteystiedot;
         }
         throw e;
       }
       if (skipYhteystiedot) {
         for (const omistaja of tiekuntaMap.values()) {
-          yhteystiedot.push({ kayttooikeusyksikkotunnus: omistaja.kayttooikeusyksikkotunnus, omistajat: [omistaja] });
+          yhteystiedot.push({
+            kayttooikeusyksikkotunnus: omistaja.kayttooikeusyksikkotunnus,
+            omistajat: [omistaja],
+          });
         }
         return yhteystiedot;
       }
@@ -320,11 +424,9 @@ export function createMmlClient(options: MmlOptions): MmlClient {
         }
         if (tiekunnatFeat) {
           const feat = tiekunnatFeat;
-          // jätetään ensimmäinen tiekunta ilman yhteyshenkilöä
           const tiekunnat = [...tiekuntaMap.values()];
           tiekunnat.shift();
           for (const omistaja of tiekunnat) {
-            // tiekunnan nimi sulkuihin
             omistaja.nimi = feat.properties?.yhteyshenkilo[0].nimi + (omistaja.nimi ? " (" + omistaja.nimi + ")" : "");
             omistaja.yhteystiedot = {
               jakeluosoite: feat.properties?.yhteyshenkilo[0].osoite[0]?.osoite,
@@ -381,23 +483,24 @@ export function createMmlClient(options: MmlOptions): MmlClient {
       for (const yhteyshenkilo of tiekuntaMap.values()) {
         yhteystiedot.push({
           kayttooikeusyksikkotunnus: yhteyshenkilo.kayttooikeusyksikkotunnus,
-          omistajat: [{ nimi: yhteyshenkilo.nimi, yhteystiedot: yhteyshenkilo.yhteystiedot, tiekuntaKunta: yhteyshenkilo.tiekuntaKunta }],
+          omistajat: [
+            {
+              nimi: yhteyshenkilo.nimi,
+              yhteystiedot: yhteyshenkilo.yhteystiedot,
+              tiekuntaKunta: yhteyshenkilo.tiekuntaKunta,
+            },
+          ],
         });
       }
       return yhteystiedot;
     },
-    haeMaaraalat: async (bbox, uid, debug = false, excludeKiinteistotunnukset: string[] = [], skipYhteystiedot = false) => {
+    haeMaaraalat: async (karttarajaus, uid, debug = false, excludeKiinteistotunnukset: string[] = [], skipYhteystiedot = false) => {
       const yhteystiedot: MmlKiinteisto[] = [];
-      const bboxParam = bbox.join(",");
-      const url = options.ogcEndpoint + "/collections/MaaraalanOsanSijaintitiedot/items?bbox=" + bboxParam;
-      log.info("haeMaaraalat url: " + url);
-      auditLog.info("Määräalojen haku bbox:llä", { bbox });
-      let response;
+      log.info("haeMaaraalat karttarajauksella", { polygonCount: karttarajaus.length });
+      auditLog.info("Määräalojen haku karttarajauksella", { polygonCount: karttarajaus.length });
+      let geojson: FeatureCollection;
       try {
-        response = await axios.get(url, {
-          headers: { "x-api-key": options.ogcApiKey, enduserid: uid },
-          timeout: TIMEOUT,
-        });
+        geojson = await haeGeojsonKarttarajauksella(options, "MaaraalanOsanSijaintitiedot", karttarajaus, uid);
       } catch (e) {
         if (isUnknownCollectionError(e)) {
           log.warn("haeMaaraalat: MaaraalanOsanSijaintitiedot-kokoelma ei ole saatavilla, palautetaan tyhjä lista");
@@ -406,13 +509,10 @@ export function createMmlClient(options: MmlOptions): MmlClient {
         throw e;
       }
       if (debug) {
-        console.log("rawdata: %s", JSON.stringify(response.data));
+        console.log("rawdata: %s", JSON.stringify(geojson));
       }
-      const geojson = response.data as FeatureCollection | undefined;
       const maaraalatunnukset = [
-        ...new Set(
-          (geojson?.features ?? []).map((f) => f.properties?.maaraalatunnus as string | undefined).filter((t): t is string => !!t)
-        ),
+        ...new Set((geojson.features ?? []).map((f) => f.properties?.maaraalatunnus as string | undefined).filter((t): t is string => !!t)),
       ];
       if (!maaraalatunnukset.length) return yhteystiedot;
       for (const kyselytunnukset of chunkArray(maaraalatunnukset, MAX)) {
@@ -452,7 +552,6 @@ export function createMmlClient(options: MmlOptions): MmlClient {
           uudetKiinteistotunnukset.forEach((t) => yhteystiedot.push({ kiinteistotunnus: t, omistajat: [] }));
           continue;
         }
-        // Haetaan lainhuutotiedot ja yhteystiedot KTJ:stä rinnakkain
         const [lainhuutotiedot, ktjYhteystiedot] = await Promise.all([
           client.haeLainhuutotiedot(uudetKiinteistotunnukset, uid, debug),
           client.haeYhteystiedot(uudetKiinteistotunnukset, uid, debug),
@@ -462,30 +561,27 @@ export function createMmlClient(options: MmlOptions): MmlClient {
       }
       return yhteystiedot;
     },
-    haeRantakunnat: async (bbox, uid, debug = false, skipYhteystiedot = false) => {
+    haeRantakunnat: async (karttarajaus, uid, debug = false, skipYhteystiedot = false) => {
       const yhteystiedot: MmlKiinteisto[] = [];
       const rantakuntaMap = new Map<number, Omistaja>();
-      const bboxParam = bbox.join(",");
-      const url = options.ogcEndpoint + "/collections/KayttooikeusyksikonOsanSijaintitiedot/items?bbox=" + bboxParam;
-      log.info("haeRantakunnat url: " + url);
-      auditLog.info("Rantakuntien haku bbox:llä", { bbox });
+      log.info("haeRantakunnat karttarajauksella", { polygonCount: karttarajaus.length });
+      auditLog.info("Rantakuntien haku karttarajauksella", { polygonCount: karttarajaus.length });
       try {
-        const response = await axios.get(url, {
-          headers: { "x-api-key": options.ogcApiKey, enduserid: uid },
-          timeout: TIMEOUT,
-        });
+        const geojson = await haeGeojsonKarttarajauksella(options, "KayttooikeusyksikonOsanSijaintitiedot", karttarajaus, uid);
         if (debug) {
-          console.log("rawdata: %s", JSON.stringify(response.data));
+          console.log("rawdata: %s", JSON.stringify(geojson));
         }
-        const geojson = response.data as FeatureCollection | undefined;
         const kayttooikeusyksikkotunnukset = [
           ...new Set(
-            (geojson?.features ?? [])
+            (geojson.features ?? [])
               .map((f) => f.properties?.kayttooikeusyksikkotunnus as string | undefined)
               .filter((t): t is string => !!t)
           ),
         ];
-        log.info("haeRantakunnat bbox-haun tulos", { count: kayttooikeusyksikkotunnukset.length, tunnukset: kayttooikeusyksikkotunnukset });
+        log.info("haeRantakunnat karttarajauksen tulos", {
+          count: kayttooikeusyksikkotunnukset.length,
+          tunnukset: kayttooikeusyksikkotunnukset,
+        });
         for (const kyselytunnukset of chunkArray(kayttooikeusyksikkotunnukset, MAX)) {
           const perustiedotUrl =
             options.ogcEndpoint +
@@ -524,14 +620,17 @@ export function createMmlClient(options: MmlOptions): MmlClient {
       } catch (e) {
         const status = (e as { response?: { status?: number } })?.response?.status;
         if (isUnknownCollectionError(e) || status === 400) {
-          log.warn("haeRantakunnat: KayttooikeusyksikonOsanSijaintitiedot-haku epäonnistui, palautetaan tyhjä lista", { status });
+          log.warn("haeRantakunnat: käyttöoikeusyksikön osien sijaintihaku epäonnistui, palautetaan tyhjä lista", { status });
           return yhteystiedot;
         }
         throw e;
       }
       if (skipYhteystiedot) {
         for (const omistaja of rantakuntaMap.values()) {
-          yhteystiedot.push({ kayttooikeusyksikkotunnus: omistaja.kayttooikeusyksikkotunnus, omistajat: [omistaja] });
+          yhteystiedot.push({
+            kayttooikeusyksikkotunnus: omistaja.kayttooikeusyksikkotunnus,
+            omistajat: [omistaja],
+          });
         }
         return yhteystiedot;
       }
@@ -557,7 +656,6 @@ export function createMmlClient(options: MmlOptions): MmlClient {
         }
         if (rantakunnatFeat) {
           const feat = rantakunnatFeat;
-          // jätetään ensimmäinen rantakunta ilman yhteyshenkilöä
           const rantakunnat = [...rantakuntaMap.values()];
           rantakunnat.shift();
           for (const omistaja of rantakunnat) {
@@ -616,7 +714,13 @@ export function createMmlClient(options: MmlOptions): MmlClient {
       for (const yhteyshenkilo of rantakuntaMap.values()) {
         yhteystiedot.push({
           kayttooikeusyksikkotunnus: yhteyshenkilo.kayttooikeusyksikkotunnus,
-          omistajat: [{ nimi: yhteyshenkilo.nimi, yhteystiedot: yhteyshenkilo.yhteystiedot, tiekuntaKunta: yhteyshenkilo.tiekuntaKunta }],
+          omistajat: [
+            {
+              nimi: yhteyshenkilo.nimi,
+              yhteystiedot: yhteyshenkilo.yhteystiedot,
+              tiekuntaKunta: yhteyshenkilo.tiekuntaKunta,
+            },
+          ],
         });
       }
       return yhteystiedot;
