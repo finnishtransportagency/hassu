@@ -726,7 +726,7 @@ export class FileService {
     try {
       log.info("Haetaan s3:sta sähköpostiin liitetiedosto", { key });
       const output = await this.getProjektiYllapitoS3Object(oid, key);
-      return { attachment: adaptS3ObjectOutputToMailAttachment(output, key), size: output.ContentLength };
+      return { attachment: await adaptS3ObjectOutputToMailAttachment(output, key), size: output.ContentLength };
     } catch (error) {
       log.error("Virhe liitetiedostojen haussa", { error });
     }

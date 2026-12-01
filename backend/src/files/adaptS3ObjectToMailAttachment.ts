@@ -1,12 +1,15 @@
+// Contains code generated or recommended by Amazon Q
 import { GetObjectCommandOutput } from "@aws-sdk/client-s3";
 import Mail from "nodemailer/lib/mailer";
 import { Readable } from "stream";
 import { log } from "../logger";
+import { streamToBuffer } from "../util/streamUtil";
 
-export default function adaptS3ObjectOutputToMailAttachment(
+// Stream is buffered immediately to allow multiple reads (e.g. saveEmailAsFile + sendEmail both read attachments)
+export default async function adaptS3ObjectOutputToMailAttachment(
   { ContentType, Body }: GetObjectCommandOutput,
   key: string
-): Mail.Attachment | undefined {
+): Promise<Mail.Attachment | undefined> {
   if (!(Body instanceof Readable)) {
     log.error("Liitetiedoston sisällössä ongelmia");
     return undefined;
@@ -17,6 +20,6 @@ export default function adaptS3ObjectOutputToMailAttachment(
     filename: getFilenamePartFromKey(key),
     contentDisposition: "attachment",
     contentType: contentType ?? "application/octet-stream",
-    content: Body,
+    content: await streamToBuffer(Body),
   };
 }

@@ -204,16 +204,14 @@ class HyvaksymisPaatosHyvaksyntaEmailSender extends KuulutusHyvaksyntaEmailSende
       }, Promise.resolve([]));
     const paatosTiedostot = await this.getPaatostiedostotAsAttachments(julkaisu, projekti);
     emailToKunnatPDF.attachments = [...pdft, ...paatosTiedostot];
-    // saveEmailAsFile must be called before sendEmail: MailComposer (saveEmailAsFile) and nodemailer (sendEmail)
-    // both read attachment streams, and a stream can only be read once (nodemailer 10.5.0+)
+    const sentMessageInfo = await emailClient.sendEmail(emailToKunnatPDF);
+
     julkaisu.lahetekirje = await saveEmailAsFile(
       projekti.oid,
       this.getProjektiPaths(projekti.oid, julkaisu),
       emailToKunnatPDF,
       this.getAsiakirjaTyyppi()
     );
-
-    const sentMessageInfo = await emailClient.sendEmail(emailToKunnatPDF);
 
     const aikaleima = localDateTimeString();
     julkaisu.ilmoituksenVastaanottajat?.kunnat?.map((kunta) => examineEmailSentResults(kunta, sentMessageInfo, aikaleima));
