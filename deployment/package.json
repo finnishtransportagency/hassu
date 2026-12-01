@@ -16,7 +16,8 @@
   "overrides": {
     "conventional-changelog-writer": {
       "handlebars": "4.7.10"
-    }
+    },
+    "cross-spawn": "7.1.2"
   },
   "engines": {
     "node": ">=22.23.4",

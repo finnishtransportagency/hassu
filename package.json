@@ -201,6 +201,7 @@
     "loader-utils": "$loader-utils",
     "uuid": "$uuid",
     "postcss": "$postcss",
+    "cross-spawn": "7.1.2",
     "fast-uri": "3.1.9",
     "js-yaml": "4.3.2",
     "@xmldom/xmldom": "0.8.15",
