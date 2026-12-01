@@ -2,11 +2,16 @@
 import { SQSEvent } from "aws-lambda";
 import { setupLambdaMonitoring, wrapXRayAsync } from "../aws/monitoring";
 import { auditLog, log, setLogContextOid } from "../logger";
-import { MmlClient, MmlKiinteisto, createMmlClient } from "./mmlClient";
+import { Karttarajaus, MmlClient, MmlKiinteisto, createMmlClient } from "./mmlClient";
 import { parameters } from "../aws/parameters";
 import { getVaylaUser, identifyMockUser, requirePermissionMuokkaa } from "../user/userService";
 import { getDynamoDBDocumentClient } from "../aws/client";
 import { PutCommand } from "@aws-sdk/lib-dynamodb";
+import { GetObjectCommand } from "@aws-sdk/client-s3";
+import { getS3Client } from "../aws/client";
+import { Readable } from "stream";
+import { streamToBuffer } from "../util/streamUtil";
+import proj4 from "proj4";
 import {
   HaeKiinteistonOmistajatQueryVariables,
   KiinteistonOmistajat,
@@ -31,6 +36,78 @@ import { omistajaSearchService } from "../projektiSearch/omistajaSearch/omistaja
 import { adaptOmistajahakuTila } from "../projekti/adapter/adaptToAPI/adaptOmistajahakuTila";
 import { createPrhClient, PrhClient } from "./prh/prh";
 import { adaptOmistajaToIndex } from "../projektiSearch/omistajaSearch/kiinteistonomistajaSearchAdapter";
+
+proj4.defs("EPSG:3067", "+proj=utm +zone=35 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs +type=crs");
+const etrs2wgs = proj4("EPSG:3067", "WGS84");
+
+async function lueKarttarajaus(oid: string): Promise<Karttarajaus> {
+  const s3Key = new ProjektiPaths(oid).yllapitoFullPath + "/karttarajaus/karttarajaus.geojson";
+  const { Body } = await getS3Client().send(new GetObjectCommand({ Bucket: config.yllapitoBucketName, Key: s3Key }));
+  if (!(Body instanceof Readable)) throw new Error("Karttarajauksen lukeminen epäonnistui");
+  const buffer = await streamToBuffer(Body);
+  const geojson: unknown = JSON.parse(buffer.toString("utf-8"));
+  const polygons: Karttarajaus = [];
+
+  function transformPolygon(coordinates: unknown): number[][][] {
+    if (!Array.isArray(coordinates)) throw new Error("Karttarajauksen Polygon-geometria on virheellinen");
+
+    return coordinates.map((ring: unknown) => {
+      if (!Array.isArray(ring)) throw new Error("Karttarajauksen rengas on virheellinen");
+
+      return ring.map((position: unknown) => {
+        if (!Array.isArray(position) || typeof position[0] !== "number" || typeof position[1] !== "number") {
+          throw new Error("Karttarajauksen koordinaatti on virheellinen");
+        }
+        // Tallennettu karttarajaus on EPSG:3067; MML:n CQL2-filterin oletus on CRS84 (lon, lat).
+        return etrs2wgs.forward([position[0], position[1]]);
+      });
+    });
+  }
+
+  function collectGeometry(geometry: unknown): void {
+    if (!geometry || typeof geometry !== "object") return;
+
+    const value = geometry as {
+      type?: string;
+      coordinates?: unknown;
+      geometries?: unknown[];
+    };
+
+    if (value.type === "Polygon") {
+      polygons.push({ type: "Polygon", coordinates: transformPolygon(value.coordinates) });
+    } else if (value.type === "MultiPolygon" && Array.isArray(value.coordinates)) {
+      for (const coordinates of value.coordinates) {
+        polygons.push({ type: "Polygon", coordinates: transformPolygon(coordinates) });
+      }
+    } else if (value.type === "GeometryCollection" && Array.isArray(value.geometries)) {
+      value.geometries.forEach(collectGeometry);
+    }
+  }
+
+  if (!geojson || typeof geojson !== "object") {
+    throw new Error("Karttarajauksen GeoJSON on virheellinen");
+  }
+
+  const root = geojson as { type?: string; features?: unknown[]; geometry?: unknown };
+
+  if (root.type === "FeatureCollection" && Array.isArray(root.features)) {
+    for (const feature of root.features) {
+      if (feature && typeof feature === "object") {
+        collectGeometry((feature as { geometry?: unknown }).geometry);
+      }
+    }
+  } else if (root.type === "Feature") {
+    collectGeometry(root.geometry);
+  } else {
+    collectGeometry(geojson);
+  }
+
+  if (polygons.length === 0) {
+    throw new Error("Karttarajauksesta ei löytynyt Polygon- tai MultiPolygon-geometriaa");
+  }
+
+  return polygons;
+}
 
 export type OmistajaHakuEvent = {
   oid: string;
@@ -129,17 +206,43 @@ const handlerFactory = (event: SQSEvent) => async () => {
         auditLog.info("Haettu lainhuutotiedot kiinteistöille", { kiinteistotunnukset: hakuEvent.kiinteistotunnukset });
         const yhteystiedot = await client.haeYhteystiedot(hakuEvent.kiinteistotunnukset, hakuEvent.uid);
         auditLog.info("Haettu yhteystiedot kiinteistöille", { kiinteistotunnukset: hakuEvent.kiinteistotunnukset });
-        const tiekunnat = await client.haeTiekunnat(hakuEvent.kiinteistotunnukset, hakuEvent.uid);
-        auditLog.info("Haettu tiekuntatiedot kiinteistöille", { kiinteistotunnukset: hakuEvent.kiinteistotunnukset });
+        const karttarajaus = await lueKarttarajaus(hakuEvent.oid);
+        const tiekunnat = await client.haeTiekunnat(karttarajaus, hakuEvent.uid);
+        auditLog.info("Haettu tiekuntatiedot karttarajauksella", { polygonCount: karttarajaus.length });
+        const rantakunnat = await client.haeRantakunnat(karttarajaus, hakuEvent.uid);
+        auditLog.info("Haettu rantakuntatiedot karttarajauksella", { polygonCount: karttarajaus.length });
+        const yhteisalueetTunnukset = await client.haeYhteisalueet(hakuEvent.kiinteistotunnukset, hakuEvent.uid);
+        auditLog.info("Haettu yhteisaluetiedot kiinteistöille", { kiinteistotunnukset: hakuEvent.kiinteistotunnukset });
+        const uudetYhteisalueTunnukset = yhteisalueetTunnukset
+          .map((k) => k.kiinteistotunnus)
+          .filter((t): t is string => !!t && !hakuEvent.kiinteistotunnukset.includes(t));
+        const [yhteisalueLainhuutotiedot, yhteisalueYhteystiedot] = uudetYhteisalueTunnukset.length
+          ? await Promise.all([
+              client.haeLainhuutotiedot(uudetYhteisalueTunnukset, hakuEvent.uid),
+              client.haeYhteystiedot(uudetYhteisalueTunnukset, hakuEvent.uid),
+            ])
+          : [[], []];
+        auditLog.info("Haettu yhteisalueiden omistajatiedot", { tunnukset: uudetYhteisalueTunnukset });
+        const maaraalat = await client.haeMaaraalat(karttarajaus, hakuEvent.uid, undefined, hakuEvent.kiinteistotunnukset);
+        auditLog.info("Haettu määräalatiedot karttarajauksella", { polygonCount: karttarajaus.length });
         let kiinteistoOmistajaCount = 0;
         kiinteistot.forEach((k) => (kiinteistoOmistajaCount = kiinteistoOmistajaCount + k.omistajat.length));
         let yhteystietoOmistajaCount = 0;
         yhteystiedot.forEach((k) => (yhteystietoOmistajaCount = yhteystietoOmistajaCount + k.omistajat.length));
         let tiekuntaOmistajaCount = 0;
         tiekunnat.forEach((k) => (tiekuntaOmistajaCount = tiekuntaOmistajaCount + k.omistajat.length));
+        let rantakuntaOmistajaCount = 0;
+        rantakunnat.forEach((k) => (rantakuntaOmistajaCount = rantakuntaOmistajaCount + k.omistajat.length));
+        let yhteisalueOmistajaCount = 0;
+        yhteisalueLainhuutotiedot.forEach((k) => (yhteisalueOmistajaCount = yhteisalueOmistajaCount + k.omistajat.length));
+        let maaralaOmistajaCount = 0;
+        maaraalat.forEach((k) => (maaralaOmistajaCount = maaralaOmistajaCount + k.omistajat.length));
         log.info("Vastauksena saatiin " + kiinteistot.length + " kiinteistö(ä) ja " + kiinteistoOmistajaCount + " omistaja(a)");
         log.info("Vastauksena saatiin " + yhteystiedot.length + " yhteystieto(a) ja " + yhteystietoOmistajaCount + " omistaja(a)");
         log.info("Vastauksena saatiin " + tiekunnat.length + " tiekunta(a) ja " + tiekuntaOmistajaCount + " omistaja(a)");
+        log.info("Vastauksena saatiin " + rantakunnat.length + " rantakunta(a) ja " + rantakuntaOmistajaCount + " omistaja(a)");
+        log.info("Vastauksena saatiin " + yhteisalueetTunnukset.length + " yhteisalue(tta) ja " + yhteisalueOmistajaCount + " omistaja(a)");
+        log.info("Vastauksena saatiin " + maaraalat.length + " määräala(a) ja " + maaralaOmistajaCount + " omistaja(a)");
         await updatePRHAddress(yhteystiedot, hakuEvent.uid);
         const aiemmatOmistajat = await omistajaDatabase.haeProjektinKaytossaolevatOmistajat(hakuEvent.oid);
         const oldOmistajaMap = new Map<string, DBOmistaja>(
@@ -153,7 +256,7 @@ const handlerFactory = (event: SQSEvent) => async () => {
         let keys: string[] = [];
         const lisatty = nyt().format(FULL_DATE_TIME_FORMAT_WITH_TZ);
         const expires = getExpires();
-        yhteystiedot.push(...tiekunnat);
+        yhteystiedot.push(...tiekunnat, ...rantakunnat, ...yhteisalueLainhuutotiedot, ...yhteisalueYhteystiedot, ...maaraalat);
         yhteystiedot.forEach((k) => {
           k.omistajat.forEach((o) => {
             const osoitetiedotSaatu = !!(o.yhteystiedot?.jakeluosoite || o.yhteystiedot?.postinumero || o.yhteystiedot?.paikkakunta);
@@ -174,6 +277,7 @@ const handlerFactory = (event: SQSEvent) => async () => {
               osoitetiedotSaatu,
               kaytossa: true,
               expires,
+              tiekuntaKunta: o.tiekuntaKunta,
             };
             omistaja.suomifiLahetys = isSuomifiLahetys(omistaja);
             omistajaMap.set(
