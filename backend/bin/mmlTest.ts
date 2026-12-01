@@ -154,6 +154,8 @@ Promise.all([
       } else if (process.argv.includes("-t")) {
         const karttarajaus = geojsonFile ? lataaKarttarajaus(geojsonFile) : bboxKarttarajaus(argAfter("-t"));
         return client.haeTiekunnat(karttarajaus, uid, debug, skipYhteystiedot);
+        //tiekunnat geojsonista, lisää karttarajaus.geojson ja käytä esim. näin:
+        // npx ts-node --project backend/tsconfig.json backend/bin/mmlTest.ts --prod -t -f maanomistajarajaus.geojson --skip-yhteystiedot
       } else if (process.argv.includes("-m")) {
         const karttarajaus = geojsonFile ? lataaKarttarajaus(geojsonFile) : bboxKarttarajaus(argAfter("-m"));
         return client.haeMaaraalat(karttarajaus, uid, debug, [], skipYhteystiedot);
