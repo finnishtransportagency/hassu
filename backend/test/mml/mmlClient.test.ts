@@ -2,7 +2,7 @@
 import { expect } from "chai";
 import sinon from "sinon";
 import axios from "axios";
-import { createMmlClient, MmlOptions } from "../../src/mml/mmlClient";
+import { createMmlClient, Karttarajaus, MmlOptions } from "../../src/mml/mmlClient";
 
 const BASE_OPTIONS: MmlOptions = {
   ogcEndpoint: "https://ogc.example.com",
@@ -12,14 +12,32 @@ const BASE_OPTIONS: MmlOptions = {
   ogcApiExamples: "false",
 };
 
-const BBOX = [25.0, 61.0, 25.1, 61.1];
+const BBOX: Karttarajaus = [
+  {
+    type: "Polygon",
+    coordinates: [
+      [
+        [25.0, 61.0],
+        [25.1, 61.0],
+        [25.1, 61.1],
+        [25.0, 61.1],
+        [25.0, 61.0],
+      ],
+    ],
+  },
+];
 
 function makeFeatureCollection(features: object[]) {
   return { type: "FeatureCollection", features };
 }
 
 function makeKayttooikeusyksikkoSijaintiFeature(tunnus: string) {
-  return { type: "Feature", geometry: null, properties: { kayttooikeusyksikkotunnus: tunnus } };
+  return {
+    type: "Feature",
+    id: tunnus,
+    geometry: { type: "Point", coordinates: [25.05, 61.05] },
+    properties: { kayttooikeusyksikkotunnus: tunnus },
+  };
 }
 
 function makePerustiedotFeature(tunnus: string, rantakunnat: { id: number; nimi: string; kotikunta?: { nimiSuomeksi: string }[] }[]) {
@@ -58,7 +76,7 @@ describe("mmlClient.haeRantakunnat", () => {
     sinon.restore();
   });
 
-  it("palauttaa tyhjän listan kun bbox-haku ei löydä rantakuntia", async () => {
+  it("palauttaa tyhjän listan kun geometriahaku ei löydä rantakuntia", async () => {
     axiosGet.onFirstCall().resolves({ data: makeFeatureCollection([]) });
 
     const client = createMmlClient(BASE_OPTIONS);
@@ -100,7 +118,7 @@ describe("mmlClient.haeRantakunnat", () => {
     expect(result[0].omistajat[0].nimi).to.equal("Testijärven yhteisalue");
     expect(result[0].omistajat[0].tiekuntaKunta).to.equal("Testikunta");
     expect(result[0].omistajat[0].yhteystiedot).to.be.undefined;
-    // yhteystietoja ei haettu
+    // yhteystietoja ei haettu: sijaintihaku + perustiedot = 2
     expect(axiosGet.callCount).to.equal(2);
   });
 
