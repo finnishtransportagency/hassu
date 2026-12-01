@@ -2,7 +2,7 @@
   "name": "hassu",
   "version": "0.1.0",
   "private": true,
-  "packageManager": "npm@10.9.9",
+  "packageManager": "npm@10.9.11",
   "dependencies": {
     "@apollo/client": "^3.14.1",
     "@aws-crypto/sha256-browser": "5.2.0",
