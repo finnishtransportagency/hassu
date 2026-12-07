@@ -21,7 +21,7 @@ interface PalauteFormData {
 }
 
 export const palautelomakeSchema = Yup.object().shape({
-  tarkempi: Yup.string().notRequired(),
+  tarkempi: Yup.string().notRequired().max(2000),
   osaAlueet: Yup.array().of(Yup.string()),
   arvosana: Yup.number().required().positive().integer().min(1).max(5),
 });
