@@ -152,16 +152,16 @@ const MobileRating = styled(
 
 function recursiveTimeout(setter: (value: number) => void, value: number, direction: number, endSetter: () => void) {
   let nextDirection = direction;
-  if ((direction === 1 && value < MAX_RATING - 1) || (direction === -1 && value > 0)) {
+  if ((direction === 1 && value < MAX_RATING - 2) || (direction === -1 && value > 0)) {
     setter(value + direction);
-  } else if (value === MAX_RATING - 1) {
+  } else if (value === MAX_RATING - 2) {
     nextDirection = -1;
   } else if (value === 0) {
     return endSetter();
   }
   setTimeout(() => {
     recursiveTimeout(setter, value + direction, nextDirection, endSetter);
-  }, 80);
+  }, 110);
 }
 
 export const ResponsiveRating = styled((props: ResponsiveRatingProps) => {
