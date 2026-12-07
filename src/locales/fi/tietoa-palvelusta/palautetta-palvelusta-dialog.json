@@ -1,16 +1,27 @@
 {
-  "otsikko": "Anna palvelusta palautetta",
-  "kappale1": "Kerro Valtion liikenneväylien suunnittelu -palvelun kehittäjille, miten palvelun toimintaa voisi kehittää. Huomaathan, että palvelun parantamista koskeviin palautteisiin ei vastata. Suunnitelmia koskevat palautteet annetaan suunnitelmien omilta sivuilta.",
-  "minka-arvosanan-antaisit-palvelulle": {
-    "otsikko": "Minkä arvosanan antaisit palvelulle?",
-    "kappale1": "Tavoitteenamme on kehittää palvelua käyttäjälähtöisesti, autathan siinä!",
-    "kappale2": "Kuinka todennäköisesti suosittelisit palvelua ystävällesi? Asteikolla 1–10, jolloin 10 suosittelisi erittäin todennäköisesti ja 1 suosittelisi erittäin epätodennäköisesti.",
+  "otsikko": "Anna verkkopalvelusta palautetta",
+  "kappale1": "Kerro Valtion Likenneväylien suunnittelu - palvelun kehittäjille, miten verkkopalvelua voisi kehittää. <b>Huomaathan, että suunnitelman sisältöä tai aineistoja koskeva palaute annetaan suunnitelman omalta sivulta.</b> Suunnitelmalle palautteen antaminen on mahdollista vain \"Suunnittelussa\" tai \"Suunnitelma nähtävillä\" -vaiheissa.",
+  "kuinka-hyvin-sait-asiasi-hoidettua": {
+    "otsikko": "Kuinka hyvin sait asiasi hoidettua verkkopalvelussamme?",
+    "kappale1": "1 = Erittäin huonosti - 5 = Erittäin hyvin",
     "pistearvio": "{{pistemaara}} pistettä"
   },
-  "miten-kehittaisit-palvelua-paremmaksi": {
-    "otsikko": "Miten kehittäisit palvelua paremmaksi?",
-    "tekstikentan-nimike": "Kehitysehdotukseni",
-    "kappale1": "Palautteesi välitetään Valtion liikenneväylien suunnittelu -palvelun kehittäjille palvelun parantamiseksi. Näitä palautteita ei toimiteta suunnitelmien laatijoille tai muille virastojen tai sidosryhmien henkilöille."
+  "mihin-osa-alueisiin-palautteesi-liittyy": {
+    "otsikko": "Mihin verkkopalvelun osa-alueisiin palautteesi liittyy?",
+    "kappale1": "Voit valita yhden tai useamman vaihtoehdon",
+    "vaihtoehdot": {
+      "helppokayttoisyys": "Verkkopalvelun helppokäyttöisyys",
+      "tiedon-loytaminen": "Tiedon tai suunnitelmien löytäminen",
+      "esitystavan-selkeys": "Suunnitelmien ja niiden aineistojen esitystavan selkeys ja käyttö",
+      "palautteen-jattaminen": "Palautteen tai muistutuksen jättäminen",
+      "tekninen-toiminta": "Verkkopalvelun tekninen toiminta (esimerkiksi: linkki ei toimi, aineisto ei avaudu)",
+      "muu": "Muu, mikä?"
+    }
+  },
+  "kerro-tarkemmin": {
+    "otsikko": "Kerro palautteestasi tarkemmin",
+    "kappale1": "Voit halutessasi kertoa tässä tarkemmin palautteestasi tai kehitysehdotuksistasi. Jos ilmoitat virheestä, kerro missä kohtaa palvelua se ilmeni, mitä olit tekemässä ja mitä tapahtui.",
+    "kappale2": "Palautteesi välitetään Valtion likenneväylien suunnittelu - palvelun kehittäjille palvelun parantamiseksi. Palautteisiin ei vastata, eikä palautteita toimiteta suunnitelmien laatijoille tai muille virastoien tai sidosryhmien henkilöille."
   },
   "laheta": "Lähetä",
   "peruuta": "Peruuta",
