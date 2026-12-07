@@ -26,5 +26,8 @@
   "dependencies": {
     "@inquirer/prompts": "^8.5.2",
     "conventional-changelog-conventionalcommits": "^8.0.0"
+  },
+  "allowScripts": {
+    "aws-sdk": false
   }
 }

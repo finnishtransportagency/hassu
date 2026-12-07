@@ -26,5 +26,16 @@
   "engines": {
     "node": ">=24.23.0",
     "npm": ">=11.21.3"
+  },
+  "allowScripts": {
+    "cypress": true,
+    "esbuild": true,
+    "@parcel/watcher": true,
+    "next-translate-plugin": false,
+    "@fortawesome/fontawesome-common-types": false,
+    "@fortawesome/free-brands-svg-icons": false,
+    "@fortawesome/free-solid-svg-icons": false,
+    "@fortawesome/free-regular-svg-icons": false,
+    "@fortawesome/fontawesome-svg-core": false
   }
 }

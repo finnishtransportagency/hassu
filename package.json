@@ -219,7 +219,7 @@
   "scripts": {
     "import:dynamodb": "node importDynamodbExport.js",
     "restore:attribute": "node restoreAttribute.js",
-    "postinstall": "(cd deployment && npm i) && (cd common && npm i) && (cd migration-cli && npm i --ignore-scripts) && (cd layers/lambda-base/nodejs && npm i --production)",
+    "postinstall": "(cd deployment && npm i) && (cd common && npm i) && (cd migration-cli && npm i --ignore-scripts) && (cd layers/lambda-base/nodejs && npm i --omit=dev)",
     "clean": "rimraf .cdk-* .next .report .serverless .serverless_nextjs build cdk.out out schema.graphql common/graphql/*",
     "clean:packages": "rimraf node_modules package-lock.json deployment/node_modules deployment/package-lock.json migration-cli/node_modules migration-cli/package-lock.json layers/lambda-base/nodejs/node_modules layers/lambda-base/nodejs/package-lock.json",
     "prepare": "husky install",
@@ -357,5 +357,17 @@
   "engines": {
     "node": ">=24.23.0",
     "npm": ">=11.21.3"
+  },
+  "allowScripts": {
+    "cypress@14.5.4": true,
+    "esbuild@0.28.2": true,
+    "@parcel/watcher@2.6.0": true,
+    "next-translate-plugin": false,
+    "@fortawesome/fontawesome-common-types": false,
+    "@fortawesome/free-brands-svg-icons": false,
+    "@fortawesome/free-solid-svg-icons": false,
+    "@fortawesome/free-regular-svg-icons": false,
+    "@fortawesome/fontawesome-svg-core": false,
+    "fsevents@2.3.3": true
   }
 }
