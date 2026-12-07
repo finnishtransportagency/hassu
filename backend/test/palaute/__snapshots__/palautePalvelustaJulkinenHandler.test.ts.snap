@@ -1,0 +1,46 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`createAnnaPalautettaPalvelustaEmail matches snapshot with Swedish osa-alueet 1`] = `
+Object {
+  "subject": "Palvelua koskeva palaute",
+  "text": "Kansalaiskäyttäjä on antanut palvelusta palautetta.
+
+Arvosana: 3
+
+Osa-alueet: Webbtjänstens användarvänlighet, Hitta information eller planer
+
+Tarkempi palaute: 
+",
+  "to": "tuki.vayliensuunnittelu@vayla.fi",
+}
+`;
+
+exports[`createAnnaPalautettaPalvelustaEmail matches snapshot with all fields 1`] = `
+Object {
+  "subject": "Palvelua koskeva palaute",
+  "text": "Kansalaiskäyttäjä on antanut palvelusta palautetta.
+
+Arvosana: 4
+
+Osa-alueet: Käytettävyys, Sisältö
+
+Tarkempi palaute: Loistava palvelu
+",
+  "to": "tuki.vayliensuunnittelu@vayla.fi",
+}
+`;
+
+exports[`createAnnaPalautettaPalvelustaEmail matches snapshot without optional fields 1`] = `
+Object {
+  "subject": "Palvelua koskeva palaute",
+  "text": "Kansalaiskäyttäjä on antanut palvelusta palautetta.
+
+Arvosana: 2
+
+Osa-alueet: 
+
+Tarkempi palaute: 
+",
+  "to": "tuki.vayliensuunnittelu@vayla.fi",
+}
+`;

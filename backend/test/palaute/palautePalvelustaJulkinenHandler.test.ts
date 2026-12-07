@@ -54,6 +54,28 @@ describe("createAnnaPalautettaPalvelustaEmail", () => {
     const email = createAnnaPalautettaPalvelustaEmail({ arvosana: 3 });
     expect(email.subject).to.equal("Palvelua koskeva palaute");
   });
+
+  it("matches snapshot with all fields", () => {
+    const email = createAnnaPalautettaPalvelustaEmail({
+      arvosana: 4,
+      osaAlueet: ["Käytettävyys", "Sisältö"],
+      tarkempi: "Loistava palvelu",
+    });
+    expect(email).toMatchSnapshot();
+  });
+
+  it("matches snapshot without optional fields", () => {
+    const email = createAnnaPalautettaPalvelustaEmail({ arvosana: 2 });
+    expect(email).toMatchSnapshot();
+  });
+
+  it("matches snapshot with Swedish osa-alueet", () => {
+    const email = createAnnaPalautettaPalvelustaEmail({
+      arvosana: 3,
+      osaAlueet: ["Webbtjänstens användarvänlighet", "Hitta information eller planer"],
+    });
+    expect(email).toMatchSnapshot();
+  });
 });
 
 describe("palautePalvelustaJulkinenHandler", () => {
