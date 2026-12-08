@@ -1,7 +1,7 @@
 import Button from "@components/button/Button";
 import { H5 } from "@components/Headings";
 import SectionContent from "@components/layout/SectionContent";
-import { api } from "@services/api";
+import { relativeEndpointAPI as api } from "@services/api";
 import { nyt } from "backend/src/util/dateUtil";
 import { Tiedote } from "common/graphql/apiModel";
 import dayjs from "dayjs";
