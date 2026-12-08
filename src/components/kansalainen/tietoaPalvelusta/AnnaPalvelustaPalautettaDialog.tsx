@@ -33,7 +33,7 @@ const defaultValues: PalauteFormData = {
 };
 
 export default function AnnaPalvelustaPalautettaDialog(props: Omit<HassuDialogProps, "children">) {
-  const { handleSubmit, register, control, watch, setValue, reset } = useForm<PalauteFormData>({
+  const { handleSubmit, register, control, watch, setValue, reset, trigger } = useForm<PalauteFormData>({
     resolver: yupResolver(palautelomakeSchema, { abortEarly: false, recursive: true }),
     defaultValues,
     mode: "onChange",
@@ -96,7 +96,7 @@ export default function AnnaPalvelustaPalautettaDialog(props: Omit<HassuDialogPr
   );
 
   return (
-    <HassuDialog scroll="paper" fullScreen={isMobile} title={t("otsikko")} {...props}>
+    <HassuDialog scroll="paper" fullScreen={isMobile} title={t("otsikko")} {...props} onClose={closeDialog}>
       <form style={{ display: "contents" }}>
         <DialogContent style={isMobile ? { fontSize: "small" } : {}}>
           {isMobile && <p className="!mt-0 !mb-4 text-sm font-bold">{`${mobilePage}/3`}</p>}
@@ -160,7 +160,17 @@ export default function AnnaPalvelustaPalautettaDialog(props: Omit<HassuDialogPr
               </Button>
             )}
             {mobilePage < 3 ? (
-              <Button type="button" primary onClick={() => setMobilePage((p) => p + 1)}>
+              <Button
+                type="button"
+                primary
+                onClick={async () => {
+                  if (mobilePage === 1) {
+                    const valid = await trigger("arvosana");
+                    if (!valid) return;
+                  }
+                  setMobilePage((p) => p + 1);
+                }}
+              >
                 {t("jatka")}
               </Button>
             ) : (

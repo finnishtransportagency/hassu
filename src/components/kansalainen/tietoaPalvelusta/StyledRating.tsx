@@ -185,11 +185,7 @@ export const ResponsiveRating = styled((props: ResponsiveRatingProps) => {
   useEffect(() => {
     if (props.value) {
       setHasAnimated(true);
-      /**
-       * HasAnimatedResetoituu jos palautelomakkeen sulkee, mutta props.value ei reseoitu.
-       * Silloin ei kuitenkaan haluta animoida enää, jos käyttäjä selvästi on antanut jo jonkin arvosanan.
-       * Tällä estetään olennaisesti ottaen se, että jos käyttäjä itse slaidaa arvosanan nollaksi, niin animaatio ei toistu.
-       */
+      // Kun käyttäjä antaa arvosanan, estetään animaation toistuminen vaikka arvo palautuisi nollaksi.
     }
   }, [props.value, setHasAnimated]);
 
