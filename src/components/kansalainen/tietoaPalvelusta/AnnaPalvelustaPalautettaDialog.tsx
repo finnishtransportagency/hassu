@@ -99,6 +99,7 @@ export default function AnnaPalvelustaPalautettaDialog(props: Omit<HassuDialogPr
     <HassuDialog scroll="paper" fullScreen={isMobile} title={t("otsikko")} {...props}>
       <form style={{ display: "contents" }}>
         <DialogContent style={isMobile ? { fontSize: "small" } : {}}>
+          {isMobile && <p className="!mt-0 !mb-4 text-sm font-bold">{`${mobilePage}/3`}</p>}
           <ContentSpacer gap={isMobile ? 4 : 8}>
             {(!isMobile || (isMobile && mobilePage === 1)) && (
               <React.Fragment>
@@ -148,7 +149,16 @@ export default function AnnaPalvelustaPalautettaDialog(props: Omit<HassuDialogPr
           </ContentSpacer>
         </DialogContent>
         {isMobile ? (
-          <DialogActions>
+          <DialogActions sx={{ flexDirection: "row !important", justifyContent: "space-between" }}>
+            {mobilePage === 1 ? (
+              <Button type="button" onClick={peruuta}>
+                {t("peruuta")}
+              </Button>
+            ) : (
+              <Button type="button" onClick={() => setMobilePage((p) => p - 1)}>
+                {t("palaa")}
+              </Button>
+            )}
             {mobilePage < 3 ? (
               <Button type="button" primary onClick={() => setMobilePage((p) => p + 1)}>
                 {t("jatka")}
