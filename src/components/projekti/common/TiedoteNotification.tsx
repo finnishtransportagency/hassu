@@ -1,7 +1,7 @@
 import Notification, { NotificationType } from "@components/notification/Notification";
 import { IconButton } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
-import { api, Tiedote } from "@services/api";
+import { relativeEndpointAPI as api, Tiedote } from "@services/api";
 import { useEffect, useState } from "react";
 import dayjs from "dayjs";
 import { nyt } from "backend/src/util/dateUtil";

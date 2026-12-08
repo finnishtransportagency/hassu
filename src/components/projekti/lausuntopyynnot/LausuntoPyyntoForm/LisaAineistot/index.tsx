@@ -5,7 +5,7 @@ import Button from "@components/button/Button";
 import LisaAineistotTable from "./Table";
 import React, { useCallback, useRef } from "react";
 import { lataaTiedosto } from "src/util/fileUtil";
-import { LadattuTiedostoInput, LadattuTiedostoTila, api } from "@services/api";
+import { LadattuTiedostoInput, LadattuTiedostoTila, relativeEndpointAPI as api } from "@services/api";
 import { LausuntoPyynnotFormValues } from "../../types";
 import useLoadingSpinner from "src/hooks/useLoadingSpinner";
 import { ProjektiLisatiedolla } from "common/ProjektiValidationContext";
