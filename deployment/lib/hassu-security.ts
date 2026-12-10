@@ -85,7 +85,7 @@ async function createMalwareProtectionForS3(stack: Stack, bucket: Bucket, quaran
   malwareProtectionPlan.node.addDependency(scanRole);
 
   const quarantineLambda = new lambda.Function(stack, "MalwareQuarantineLambda", {
-    runtime: lambda.Runtime.NODEJS_22_X,
+    runtime: lambda.Runtime.NODEJS_24_X,
     handler: "guarddutyMalwareQuarantine.handler",
     code: lambda.Code.fromAsset("deployment/lib/lambda"),
     environment: {
@@ -249,7 +249,7 @@ function createMacieSensitiveDataScanning(stack: Stack, bucket: Bucket, alertTop
 
   // Weekly scheduled classification job for sensitive data scanning
   const macieJobLambda = new lambda.Function(stack, "MacieClassificationJobLambda", {
-    runtime: lambda.Runtime.NODEJS_22_X,
+    runtime: lambda.Runtime.NODEJS_24_X,
     handler: "macieSensitiveData.handler",
     code: lambda.Code.fromAsset("deployment/lib/lambda"),
     environment: {
