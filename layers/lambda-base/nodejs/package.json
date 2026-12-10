@@ -19,7 +19,7 @@
     "@aws-sdk/types": "3.975.0",
     "@aws-sdk/util-dynamodb": "3.996.9",
     "@smithy/protocol-http": "4.1.8",
-    "@types/node": "22.19.17",
+    "@types/node": "^24.19.4",
     "aws-xray-sdk-core": "3.10.3",
     "nodemailer": "10.5.0"
   },
