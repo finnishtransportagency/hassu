@@ -1,3 +1,4 @@
+// Contains code generated or recommended by Amazon Q
 import { Aineisto, DBProjekti, KuulutusSaamePDF, KuulutusSaamePDFt, UudelleenkuulutusTila } from "../../database/model";
 import { requireAdmin, requirePermissionMuokkaa } from "../../user";
 import { KuulutusJulkaisuTila, NykyinenKayttaja, TilasiirtymaTyyppi, Vaihe } from "hassu-common/graphql/apiModel";
@@ -42,6 +43,7 @@ export abstract class KuulutusTilaManager<
   }
 
   async avaaAineistoMuokkaus(projekti: DBProjekti): Promise<void> {
+    projekti = await this.ensureVaiheExists(projekti);
     const kuulutusLuonnos = this.getVaihe(projekti);
     const julkaisut = this.getJulkaisut(projekti);
     const viimeisinJulkaisu = julkaisut ? julkaisut[julkaisut.length - 1] : undefined;
@@ -121,7 +123,7 @@ export abstract class KuulutusTilaManager<
 
   async uudelleenkuuluta(projekti: DBProjekti): Promise<void> {
     requireAdmin();
-
+    projekti = await this.ensureVaiheExists(projekti);
     const kuulutusLuonnos = this.getVaihe(projekti);
     const julkaisut = this.getJulkaisut(projekti);
     const hyvaksyttyJulkaisu = findJulkaisuWithTila(julkaisut, KuulutusJulkaisuTila.HYVAKSYTTY);
@@ -321,6 +323,7 @@ export abstract class KuulutusTilaManager<
     await this.updateAsiaIdToProjekti(projekti);
     const approvedJulkaisu = await this.updateJulkaisuToBeApproved(await this.reloadProjekti(projekti), hyvaksyja);
     await this.cleanupKuulutusLuonnosAfterApproval(await this.reloadProjekti(projekti));
+    await this.clearDraftAfterApproval(await this.reloadProjekti(projekti));
     await this.updateProjektiSchedule(projekti.oid, approvedJulkaisu.kuulutusPaiva, this.getApprovalType());
     await this.sendApprovalMailsAndAttachments(projekti.oid);
     if (!approvedJulkaisu.aineistoMuokkaus) {
@@ -329,6 +332,17 @@ export abstract class KuulutusTilaManager<
     } else {
       auditLog.info("Julkaisu on aineistomuokkaus asianhallintaan vietäviä asiakirjoja ei ole");
     }
+  }
+
+  async clearDraftAfterApproval(_projekti: DBProjekti): Promise<void> {
+    // Override in subclasses to clear draft after approval
+  }
+
+  protected getVaiheOrNull(_projekti: DBProjekti): T | null {
+    // Subclasses that clear draft after approval override this.
+    // Returning non-null here means ensureVaiheExists is a no-op by default.
+    // Cast needed because T is generic; subclasses return the correct type.
+    return {} as unknown as T;
   }
 
   checkPriviledgesAvaaAineistoMuokkaus(projekti: DBProjekti): NykyinenKayttaja {
@@ -340,6 +354,18 @@ export abstract class KuulutusTilaManager<
   }
 
   abstract returnKuulutusWithoutSaamePDFs(kuulutus: T): T;
+
+  private async ensureVaiheExists(projekti: DBProjekti): Promise<DBProjekti> {
+    if (this.getVaiheOrNull(projekti)) {
+      return projekti;
+    }
+    const julkaisut = this.getJulkaisut(projekti);
+    const viimeisinJulkaisu = julkaisut?.[julkaisut.length - 1];
+    assertIsDefined(viimeisinJulkaisu, "Ei julkaisua, josta palauttaa luonnos");
+    const restoredVaihe = this.getUpdatedVaiheTiedotForPeruAineistoMuokkaus(viimeisinJulkaisu);
+    await this.saveVaihe(projekti, restoredVaihe);
+    return this.reloadProjekti(projekti);
+  }
 
   abstract sendApprovalMailsAndAttachments(oid: string): Promise<void>;
 
