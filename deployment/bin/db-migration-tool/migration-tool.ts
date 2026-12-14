@@ -94,6 +94,10 @@ async function migrateAllTables(options: MigrateAllTablesOptions | DryRunMigrate
           versionId: 6,
           plan: (options) => import("./Projekti/migrate-006").then((m) => m.default(options)),
         },
+        {
+          versionId: 7,
+          plan: (options) => import("./Projekti/migrate-007").then((m) => m.default(options)),
+        },
       ],
     },
     {
