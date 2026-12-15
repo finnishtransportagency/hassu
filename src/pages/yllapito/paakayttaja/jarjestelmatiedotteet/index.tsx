@@ -9,7 +9,7 @@ import useLoadingSpinner from "src/hooks/useLoadingSpinner";
 import { v4 as uuidv4 } from "uuid";
 import log from "loglevel";
 import useSnackbars from "src/hooks/useSnackbars";
-import { api } from "@services/api";
+import { relativeEndpointAPI as api } from "@services/api";
 import Notification, { NotificationType } from "@components/notification/Notification";
 import { DottedList } from "@components/notification/DottedList";
 import TiedotteenVahvistusDialog from "@components/projekti/common/TiedotteenVahvistusDialog";

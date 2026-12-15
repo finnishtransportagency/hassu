@@ -4,7 +4,7 @@ import SectionContent from "@components/layout/SectionContent";
 import Button from "@components/button/Button";
 import MuistutuksetTable from "./Table";
 import { useCallback, useRef } from "react";
-import { LadattuTiedostoInput, LadattuTiedostoTila, api } from "@services/api";
+import { LadattuTiedostoInput, LadattuTiedostoTila, relativeEndpointAPI as api } from "@services/api";
 import { lataaTiedosto } from "src/util/fileUtil";
 import { LausuntoPyynnonTaydennysFormValues, LausuntoPyynnonTaydennysLisakentilla } from "../../types";
 import useLoadingSpinner from "src/hooks/useLoadingSpinner";
