@@ -635,8 +635,9 @@ const kuukausiEpaaktiiviseenOtsikko = (obj: { velho: DBProjekti["velho"] }) =>
 
 const kuukausiEpaaktiiviseenTeksti: (obj: {
   velho: DBProjekti["velho"];
+  asiatunnus: string | undefined;
   projektiPaallikkoSuffix: string;
-}) => string = template`Suunnitelma ${"velho.nimi"} siirtyy epäaktiiviseen tilaan Valtion liikenneväylien suunnittelu -järjestelmässä kuukauden kuluttua. Tämä tarkoittaa sitä, että suunnitelma poistuu palvelun kansalaisnäkymästä ja samalla virkamiesnäkymässä suunnitelman tiedot lukittuvat eli tietoja ei pysty muokkaamaan ja suunnitelmaan liittyvät asiakirjat poistetaan palvelusta.
+}) => string = template`Suunnitelma ${"velho.nimi"} (${"asiatunnus"}) siirtyy epäaktiiviseen tilaan Valtion liikenneväylien suunnittelu -järjestelmässä kuukauden kuluttua. Tämä tarkoittaa sitä, että suunnitelma poistuu palvelun kansalaisnäkymästä ja samalla virkamiesnäkymässä suunnitelman tiedot lukittuvat eli tietoja ei pysty muokkaamaan ja suunnitelmaan liittyvät asiakirjat poistetaan palvelusta.
 
 Tarkista ennen suunnitelman siirtymistä epäaktiiviseksi, että asianhallintaan tallennettavat asiakirjat (kuulutukset ja ilmoitukset) löytyvät suunnitelman asialta. Ota tarvittaessa talteen myös suunnitelmasta saadut palautteet.
 
@@ -645,12 +646,14 @@ Suunnitelma siirtyy epäaktiiviseen tilaan kun hyväksymispäätöksen kuulutuks
 ${"projektiPaallikkoSuffix"}`;
 
 export function createKuukausiEpaaktiiviseenEmail(projekti: DBProjekti): EmailOptions {
+  const asiatunnus = getAsiatunnus(projekti.velho);
   return {
     subject: kuukausiEpaaktiiviseenOtsikko({
       velho: projekti.velho,
     }),
     text: kuukausiEpaaktiiviseenTeksti({
       velho: projekti.velho,
+      asiatunnus,
       projektiPaallikkoSuffix,
     }),
     to: projektiPaallikkoJaVarahenkilotEmails(projekti.kayttoOikeudet),
