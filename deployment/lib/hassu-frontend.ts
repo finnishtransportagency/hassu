@@ -333,6 +333,7 @@ export class HassuFrontendStack extends Stack {
       logBucket,
       webAclId,
       errorResponses: this.getErrorResponsesForCloudFront(),
+      minimumProtocolVersion: cloudfront.SecurityPolicyProtocol.TLS_V1_3_2025,
     });
 
     new CfnOutput(this, "CloudfrontPrivateDNSName", {
