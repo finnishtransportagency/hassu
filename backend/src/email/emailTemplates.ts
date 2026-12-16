@@ -135,7 +135,9 @@ const palveluPalauteTeksti = template`Kansalaiskäyttäjä on antanut palvelusta
 
 Arvosana: ${"arvosana"}
 
-Kehitysehdotus: ${"kehitysehdotus"}
+Osa-alueet: ${"osaAlueet"}
+
+Tarkempi palaute: ${"tarkempi"}
 `;
 
 export function projektiPaallikkoJaVarahenkilotEmails(kayttoOikeudet: DBVaylaUser[]): string[] {
@@ -224,9 +226,9 @@ export function createHyvaksymisesitysHyvaksyttavanaEmail(
   return {
     subject: `Valtion liikenneväylien suunnittelu: Hyväksymisesitys odottaa hyväksyntää ${asiatunnus}`,
     text: `Valtion liikenneväylien suunnittelu -järjestelmän projektistasi ${projekti.velho?.nimi} on luotu hyväksymisesitys, joka odottaa hyväksyntääsi.
-  
+
 Voit tarkastella hyväksymisesitystä osoitteessa https://${domain}/yllapito/projekti/${projekti.oid}/hyvaksymisesitys
-    
+
 ${projektiPaallikkoSuffix}`,
     to: projektiPaallikkoJaVarahenkilotEmails(projekti.kayttoOikeudet),
   };
@@ -242,7 +244,7 @@ export function createHyvaksymisesitysHyvaksyttyLaatijalleEmail(
     text: `Valtion liikenneväylien suunnittelu -järjestelmän projektisi ${projekti.velho?.nimi} hyväksymisesitys on hyväksytty.
 
 Voit tarkastella hyväksymisesitystä osoitteessa https://${domain}/yllapito/projekti/${projekti.oid}/hyvaksymisesitys
-    
+
 Sait tämän viestin, koska sinut on merkitty hyväksymisesityksen laatijaksi. Tämä on automaattinen sähköposti, johon ei voi vastata.`,
     to: muokkaaja?.email ?? undefined,
   };
@@ -293,7 +295,7 @@ ${
       projekti.muokattavaHyvaksymisEsitys?.kiireellinen ? " kiireellisenä" : ""
     }. Suunnitelman hyväksymisesitys ja laskutustiedot hyväksymismaksua varten löytyy oheisen linkin takaa ${url.href}
 ${projekti.muokattavaHyvaksymisEsitys?.hyvaksymisEsitys?.length ? `\nSähköpostin liitteenä on myös hyväksymisesitys.\n` : "\n"}
-Lisätiedot 
+Lisätiedot
 
 ${projekti.muokattavaHyvaksymisEsitys?.lisatiedot}
 
@@ -334,13 +336,13 @@ ${projekti.muokattavaHyvaksymisEsitys?.laskutustiedot?.viitetieto}
 
 
 
-Lisätietoja suunnitelmasta antaa 
+Lisätietoja suunnitelmasta antaa
 
 ${projektiPaallikko?.etunimi} ${projektiPaallikko?.sukunimi} ${
       projektiPaallikko?.evkOrganisaatio
         ? translate("viranomainen." + projektiPaallikko.evkOrganisaatio, API.Kieli.SUOMI)
         : projektiPaallikko?.organisaatio
-    }, 
+    },
 
 puh ${projektiPaallikko?.puhelinnumero},
 
@@ -622,10 +624,10 @@ ${muistutus.liitteet
   .join("\n")}`;
 }
 
-export function createAnnaPalautettaPalvelustaEmail({ arvosana, kehitysehdotus }: PalveluPalauteInput): EmailOptions {
+export function createAnnaPalautettaPalvelustaEmail({ arvosana, osaAlueet, tarkempi }: PalveluPalauteInput): EmailOptions {
   return {
     subject: "Palvelua koskeva palaute",
-    text: palveluPalauteTeksti({ arvosana, kehitysehdotus }),
+    text: palveluPalauteTeksti({ arvosana, osaAlueet: osaAlueet?.join(", ") ?? "", tarkempi: tarkempi ?? "" }),
     to: "tuki.vayliensuunnittelu@vayla.fi",
   };
 }
@@ -635,8 +637,9 @@ const kuukausiEpaaktiiviseenOtsikko = (obj: { velho: DBProjekti["velho"] }) =>
 
 const kuukausiEpaaktiiviseenTeksti: (obj: {
   velho: DBProjekti["velho"];
+  asiatunnus: string | undefined;
   projektiPaallikkoSuffix: string;
-}) => string = template`Suunnitelma ${"velho.nimi"} siirtyy epäaktiiviseen tilaan Valtion liikenneväylien suunnittelu -järjestelmässä kuukauden kuluttua. Tämä tarkoittaa sitä, että suunnitelma poistuu palvelun kansalaisnäkymästä ja samalla virkamiesnäkymässä suunnitelman tiedot lukittuvat eli tietoja ei pysty muokkaamaan ja suunnitelmaan liittyvät asiakirjat poistetaan palvelusta.
+}) => string = template`Suunnitelma ${"velho.nimi"} (${"asiatunnus"}) siirtyy epäaktiiviseen tilaan Valtion liikenneväylien suunnittelu -järjestelmässä kuukauden kuluttua. Tämä tarkoittaa sitä, että suunnitelma poistuu palvelun kansalaisnäkymästä ja samalla virkamiesnäkymässä suunnitelman tiedot lukittuvat eli tietoja ei pysty muokkaamaan ja suunnitelmaan liittyvät asiakirjat poistetaan palvelusta.
 
 Tarkista ennen suunnitelman siirtymistä epäaktiiviseksi, että asianhallintaan tallennettavat asiakirjat (kuulutukset ja ilmoitukset) löytyvät suunnitelman asialta. Ota tarvittaessa talteen myös suunnitelmasta saadut palautteet.
 
@@ -645,12 +648,14 @@ Suunnitelma siirtyy epäaktiiviseen tilaan kun hyväksymispäätöksen kuulutuks
 ${"projektiPaallikkoSuffix"}`;
 
 export function createKuukausiEpaaktiiviseenEmail(projekti: DBProjekti): EmailOptions {
+  const asiatunnus = getAsiatunnus(projekti.velho);
   return {
     subject: kuukausiEpaaktiiviseenOtsikko({
       velho: projekti.velho,
     }),
     text: kuukausiEpaaktiiviseenTeksti({
       velho: projekti.velho,
+      asiatunnus,
       projektiPaallikkoSuffix,
     }),
     to: projektiPaallikkoJaVarahenkilotEmails(projekti.kayttoOikeudet),
@@ -684,18 +689,18 @@ export function createEnnakkoNeuvotteluViranomaisilleEmail(
       projekti.velho?.nimi
     } ennakkotarkastusta/ennakkoneuvottelua varten. Suunnitelman aineisto löytyy oheisen linkin takaa ${url.href}.
 
-Lisätiedot 
+Lisätiedot
 
 ${ennakkoNeuvotteluJulkaisu.lisatiedot}
 
 
-Lisätietoja suunnitelmasta antaa 
+Lisätietoja suunnitelmasta antaa
 
 ${projektiPaallikko?.etunimi} ${projektiPaallikko?.sukunimi} ${
       projektiPaallikko?.evkOrganisaatio
         ? translate("viranomainen." + projektiPaallikko.evkOrganisaatio, API.Kieli.SUOMI)
         : projektiPaallikko?.organisaatio
-    }, 
+    },
 
 puh ${projektiPaallikko?.puhelinnumero},
 
