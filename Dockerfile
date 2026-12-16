@@ -20,7 +20,7 @@ RUN npm install -g npm@${NPM_VERSION}
 # Enforce allowScripts in package.json (blocks unreviewed install scripts)
 ENV npm_config_strict_allow_scripts=true
 
-RUN npm install -f -g @aws-amplify/cli@${AMPLIFY_CLI_VERSION} && amplify
+RUN npm install -f -g --allow-scripts=@aws-amplify/cli @aws-amplify/cli@${AMPLIFY_CLI_VERSION} && amplify
 
 # Docker + Compose v2
 RUN dnf install -y docker containerd
