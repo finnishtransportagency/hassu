@@ -72,7 +72,6 @@ function buildMaakuntaRecipients(projekti?: Projekti | null, existing?: Ilmoituk
 function buildViranomaisetRecipients(
   projekti?: Projekti | null,
   current?: IlmoituksenVastaanottajat | null,
-  previous?: IlmoituksenVastaanottajat | null,
   kirjaamot?: KirjaamoOsoite[]
 ): ViranomaisVastaanottajaInput[] {
   // Case 1: Form already has data
@@ -80,16 +79,11 @@ function buildViranomaisetRecipients(
     return current.viranomaiset.map((v) => ({ nimi: v.nimi, sahkoposti: v.sahkoposti }));
   }
 
-  // Case 2: Use previous phase data
-  if (previous?.viranomaiset) {
-    return previous.viranomaiset.map((v) => ({ nimi: v.nimi, sahkoposti: v.sahkoposti }));
-  }
-
-  // Case 3: Initialize from scratch
+  // Case 2: Initialize from scratch
   const vayla = kirjaamot?.find((o) => o.nimi === "VAYLAVIRASTO");
   const vastuu = projekti?.velho?.suunnittelustaVastaavaViranomainen;
 
-  // If Väylä is the responsible authority, add ELYs / kunnat
+  // If Väylä is the responsible authority, add EVKs / kunnat
   if (vastuu === "VAYLAVIRASTO") {
     const isEvk = true;
     const viranomaiset =
@@ -123,7 +117,7 @@ export default function defaultVastaanottajat(
   const maakunnat =
     isJatkopaatos || (isHyvaksymispaatos && isToiminnallinen) ? buildMaakuntaRecipients(projekti, ilmoituksenVastaanottajat) : [];
 
-  const viranomaiset = buildViranomaisetRecipients(projekti, ilmoituksenVastaanottajat, previous, kirjaamoOsoitteet);
+  const viranomaiset = buildViranomaisetRecipients(projekti, ilmoituksenVastaanottajat, kirjaamoOsoitteet);
 
   return { kunnat, viranomaiset, maakunnat };
 }
