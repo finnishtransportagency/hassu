@@ -18,10 +18,13 @@ function loadHandler(prefix: string) {
   return mod.exports.handler as (event: unknown) => Promise<Record<string, unknown>>;
 }
 
-function makeEvent(uri: string, authenticated: boolean) {
+const wrongAuthHeader = "Basic " + Buffer.from("testuser:wrongpass").toString("base64");
+
+function makeEvent(uri: string, authenticated: boolean, authHeader?: string) {
+  const authValue = authHeader ?? (authenticated ? authorizedFakeHeader : undefined);
   return {
     Records: [
-      { cf: { request: { headers: authenticated ? { authorization: [{ value: authorizedFakeHeader }] } : {}, method: "GET", uri } } },
+      { cf: { request: { headers: authValue ? { authorization: [{ value: authValue }] } : {}, method: "GET", uri } } },
     ],
   };
 }
@@ -31,9 +34,10 @@ async function run(
   uri: string,
   authenticated: boolean,
   expectedStatus: number | undefined,
-  expectedUri?: string
+  expectedUri?: string,
+  authHeader?: string
 ) {
-  const response = await handler(makeEvent(uri, authenticated));
+  const response = await handler(makeEvent(uri, authenticated, authHeader));
   const testData = `(uri:${uri}, ${authenticated ? "authenticated" : "unauthenticated"})`;
   expect(response.status).to.eq(expectedStatus, "testData:" + testData + " response:" + JSON.stringify(response));
   if (expectedUri !== undefined) {
@@ -42,7 +46,7 @@ async function run(
 }
 
 describe("frontendRequest lambda@edge", () => {
-  describe("without prefix (behaviours: /oauth2/*, /etusivu/* etc.)", () => {
+  describe("without prefix (behaviours: /tiedostot/*, /yllapito/tiedostot/* etc.)", () => {
     const handler = loadHandler("");
 
     it("should require basic auth", async () => {
@@ -50,16 +54,19 @@ describe("frontendRequest lambda@edge", () => {
       await run(handler, "/yllapito/kirjaudu", false, 401);
     });
 
+    it("should reject wrong password", async () => {
+      await run(handler, "/something", false, 401, undefined, wrongAuthHeader);
+    });
+
     it("should pass authenticated requests", async () => {
       await run(handler, "/something", true, undefined);
       await run(handler, "/yllapito/kirjaudu", true, undefined);
     });
 
-    it("should allow open paths without auth", async () => {
-      await run(handler, "/etusivu", false, undefined);
-      await run(handler, "/etusivu/index.html", false, undefined);
-      await run(handler, "/oauth2/callback", false, undefined);
-      await run(handler, "/favicon.ico", false, undefined);
+    it("should require auth for all paths", async () => {
+      await run(handler, "/etusivu/index.html", false, 401);
+      await run(handler, "/oauth2/callback", false, 401);
+      await run(handler, "/favicon.ico", false, 401);
     });
   });
 
@@ -70,6 +77,10 @@ describe("frontendRequest lambda@edge", () => {
       await run(handler, "/something", false, 401);
     });
 
+    it("should reject wrong password", async () => {
+      await run(handler, "/something", false, 401, undefined, wrongAuthHeader);
+    });
+
     it("should rewrite uri and pass authenticated requests", async () => {
       await run(handler, "/something", true, undefined, "/frontend/something");
       await run(handler, "/", true, undefined, "/frontend");
@@ -77,10 +88,12 @@ describe("frontendRequest lambda@edge", () => {
 
     it("should not double-prefix already prefixed uris", async () => {
       await run(handler, "/frontend/something", true, undefined, "/frontend/something");
+      await run(handler, "/frontend", true, undefined, "/frontend");
     });
 
     it("should strip trailing slash", async () => {
       await run(handler, "/something/", true, undefined, "/frontend/something");
+      await run(handler, "/frontend/", true, undefined, "/frontend");
     });
   });
 });

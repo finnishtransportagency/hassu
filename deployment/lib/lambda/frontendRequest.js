@@ -20,19 +20,6 @@ exports.handler = async (event) => {
     return request;
   }
 
-  if (!prefix) {
-    // Open paths only relevant when no rewrite (behaviours like /oauth2/*, /etusivu/*)
-    if (
-      request.uri.startsWith("/etusivu") ||
-      request.uri.startsWith("/oauth2") ||
-      request.uri.startsWith("/fonts") ||
-      request.uri.startsWith("/assets") ||
-      request.uri === "/favicon.ico"
-    ) {
-      return request;
-    }
-  }
-
   return {
     status: 401,
     statusDescription: "Unauthorized",
