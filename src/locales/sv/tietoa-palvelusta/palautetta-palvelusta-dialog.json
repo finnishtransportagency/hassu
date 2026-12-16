@@ -1,19 +1,31 @@
 {
-  "otsikko": "Ge respons på tjänsten",
-  "kappale1": "Berätta för utvecklarna av tjänsten Planering av statens trafikleder hur tjänsten kan utvecklas. Observera att respons om hur tjänsten kunde förbättras inte besvaras. Respons på planerna ges på planernas egna sidor.",
-  "minka-arvosanan-antaisit-palvelulle": {
-    "otsikko": "Vilket betyg skulle du ge tjänsten?",
-    "kappale1": "Vårt mål är att utveckla tjänsten på ett användarorienterat sätt, hjälp oss gärna med det!",
-    "kappale2": "Hur sannolikt är det att du skulle rekommendera tjänsten till en vän på skalan 1–10, då 10 är mycket sannolikt och 1 mycket osannolikt?",
+  "otsikko": "Ge respons på webbtjänsten",
+  "kappale1": "Berätta för utvecklarna av tjänsten Planering av statens trafikleder hur webbtjänsten kan utvecklas. <b>Observera att respons som gäller innehållet eller material i en plan lämnas på planens egen sida.</b> Respons på en plan kan endast ges i stegen \"Under planering\" eller \"Planen är framlagd\".",
+  "kuinka-hyvin-sait-asiasi-hoidettua": {
+    "otsikko": "Hur bra gick det att sköta ditt ärende i vår webbtjänst?",
+    "kappale1": "1 = Mycket dåligt - 5 = Mycket bra",
     "pistearvio": "{{pistemaara}} poäng"
   },
-  "miten-kehittaisit-palvelua-paremmaksi": {
-    "otsikko": "Hur skulle du utveckla tjänsten så att den blir bättre?",
-    "tekstikentan-nimike": "Mitt utvecklingsförslag",
-    "kappale1": "Din respons förmedlas till utvecklarna av tjänsten Planering av statens trafikleder för att förbättra tjänsten. Denna respons skickas inte till dem som utarbetat planerna eller till andra personer vid ämbetsverken eller i intressentgrupperna."
+  "mihin-osa-alueisiin-palautteesi-liittyy": {
+    "otsikko": "Vilka delområden i webbtjänsten gäller din respons?",
+    "kappale1": "Du kan välja ett eller flera alternativ",
+    "vaihtoehdot": {
+      "helppokayttoisyys": "Webbtjänstens användarvänlighet",
+      "tiedon-loytaminen": "Hitta information eller planer",
+      "esitystavan-selkeys": "Tydlighet i sättet som planerna och deras material presenteras samt användning av dem",
+      "palautteen-jattaminen": "Ge respons eller göra en anmärkning",
+      "tekninen-toiminta": "Webbtjänstens tekniska funktion (till exempel: länken fungerar inte, materialet öppnas inte)",
+      "muu": "Annat, vad?"
+    }
+  },
+  "kerro-tarkemmin": {
+    "otsikko": "Berätta mer om din respons",
+    "kappale1": "Om du vill kan du berätta mer om din respons eller dina utvecklingsförslag. Om du anmäler ett fel, berätta var i tjänsten felet uppstod, vad du höll på med och vad som hände.",
+    "kappale2": "Din respons förmedlas till utvecklarna av tjänsten Planering av statens trafikleder för att förbättra tjänsten. Responsen besvaras inte och skickas inte till dem som utarbetat planerna eller till andra personer vid ämbetsverken eller i intressentgrupperna."
   },
   "laheta": "Skicka",
-  "peruuta": "Avbryt",
+  "peruuta": "Ångra",
+  "palaa": "Tillbaka",
   "jatka": "Fortsätta",
   "anna-arvosana": "Ge tjänsten ett vitsord",
   "kiitos": "Tack för din respons!"
