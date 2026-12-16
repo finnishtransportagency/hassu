@@ -385,9 +385,9 @@ export class HassuFrontendStack extends Stack {
       BASIC_PASSWORD: basicAuthenticationPassword,
       PREFIX: BaseConfig.frontendPrefix,
     });
-    return new cloudfront.experimental.EdgeFunction(this, "frontendRequestFunctionV2", {
+    return new cloudfront.experimental.EdgeFunction(this, "frontendRequestFunctionWithRewrite", {
       runtime: Runtime.NODEJS_24_X,
-      functionName: "frontendRequestFunctionV2" + env,
+      functionName: "frontendRequestFunctionWithRewrite" + env,
       code: Code.fromInline(functionCode),
       handler: "index.handler",
       role,
