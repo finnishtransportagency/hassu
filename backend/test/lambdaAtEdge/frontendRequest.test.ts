@@ -10,10 +10,11 @@ const authorizedFakeHeader = "Basic " + Buffer.from("testuser:testpass").toStrin
 function loadHandler(prefix: string) {
   const src = fs
     .readFileSync(srcPath, "utf-8")
-    .replaceAll("${BASIC_USERNAME}", "testuser")
-    .replaceAll("${BASIC_PASSWORD}", "testpass")
-    .replaceAll("${PREFIX}", prefix);
-  const mod = { exports: {} as Record<string, unknown> };
+    .split("${BASIC_USERNAME}").join("testuser")
+    .split("${BASIC_PASSWORD}").join("testpass")
+    .split("${PREFIX}").join(prefix);
+  const exports: Record<string, unknown> = {};
+  const mod = { exports };
   new Function("module", "exports", src)(mod, mod.exports);
   return mod.exports.handler as (event: unknown) => Promise<Record<string, unknown>>;
 }
