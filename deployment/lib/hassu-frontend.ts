@@ -267,7 +267,7 @@ export class HassuFrontendStack extends Stack {
     let edgeFunctions: { function: cloudfront.Function; eventType: FunctionEventType }[] = [];
 
     if (env !== "prod") {
-      frontendRequestLambdaFunction = this.createFrontendRequestFunctionV2(
+      frontendRequestLambdaFunction = this.createFrontendRequestFunctionWithRewrite(
         env,
         config.basicAuthenticationUsername,
         config.basicAuthenticationPassword,
@@ -361,7 +361,7 @@ export class HassuFrontendStack extends Stack {
       const functionCode = Fn.sub(sourceCode, {
         BASIC_USERNAME: basicAuthenticationUsername,
         BASIC_PASSWORD: basicAuthenticationPassword,
-        ENVIRONMENT: Config.env,
+        PREFIX: "",
       });
       return new cloudfront.experimental.EdgeFunction(this, "frontendRequestFunction", {
         runtime: Runtime.NODEJS_24_X,
@@ -373,13 +373,13 @@ export class HassuFrontendStack extends Stack {
     }
   }
 
-  private createFrontendRequestFunctionV2(
+  private createFrontendRequestFunctionWithRewrite(
     env: string,
     basicAuthenticationUsername: string,
     basicAuthenticationPassword: string,
     role: Role
   ): EdgeFunction {
-    const sourceCode = fs.readFileSync(`${__dirname}/lambda/frontendRequestV2.js`).toString("utf-8");
+    const sourceCode = fs.readFileSync(`${__dirname}/lambda/frontendRequest.js`).toString("utf-8");
     const functionCode = Fn.sub(sourceCode, {
       BASIC_USERNAME: basicAuthenticationUsername,
       BASIC_PASSWORD: basicAuthenticationPassword,

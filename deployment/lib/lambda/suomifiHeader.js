@@ -1,4 +1,5 @@
-exports.handler = (event, _, callback) => {
+// Contains code generated or recommended by Amazon Q
+exports.handler = async (event) => {
   const request = event.Records[0].cf.request;
   const headers = request.headers;
   if (headers.cookie) {
@@ -10,5 +11,5 @@ exports.handler = (event, _, callback) => {
       }
     }
   }
-  callback(null, request);
+  return request;
 };

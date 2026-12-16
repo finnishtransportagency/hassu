@@ -1,83 +1,86 @@
+// Contains code generated or recommended by Amazon Q
 import { describe } from "mocha";
-import { CFResponse } from "./cfUtil";
-import * as sinon from "sinon";
-
-const handler = require("../../../deployment/lib/lambda/frontendRequest").handler;
-
 import { expect } from "chai";
-const authorizedFakeHeader = "Basic " + Buffer.from("${BASIC_USERNAME}:${BASIC_PASSWORD}").toString("base64");
+import * as fs from "fs";
+import * as path from "path";
 
-async function runTest(uri: string, authenticated: boolean, expectedStatus: number | undefined, expectedLocation?: string) {
-  return new Promise((resolve, reject) => {
-    handler(
-      {
-        Records: [
-          {
-            cf: {
-              request: {
-                headers: authenticated
-                  ? {
-                      authorization: [{ value: authorizedFakeHeader }],
-                    }
-                  : {},
-                method: "GET",
-                uri,
-              },
-            },
-          },
-        ],
-      },
-      null,
-      (_request: unknown, response: CFResponse) => {
-        try {
-          const testData = "(uri:" + uri + ", " + (authenticated ? "authenticated" : "unauthenticated") + ")";
-          expect(response.status).to.eq(expectedStatus, "testData:" + testData + " response:" + JSON.stringify(response));
-          if (expectedLocation !== undefined) {
-            expect(response.headers["location"]?.[0].value).to.eq(
-              expectedLocation,
-              "expected redirect location to be " + expectedLocation + " testData:" + testData
-            );
-          }
-          resolve(undefined);
-        } catch (e) {
-          reject(e);
-        }
-      }
-    );
-  });
+const srcPath = path.resolve(process.cwd(), "deployment/lib/lambda/frontendRequest.js");
+const authorizedFakeHeader = "Basic " + Buffer.from("testuser:testpass").toString("base64");
+
+function loadHandler(prefix: string) {
+  const src = fs
+    .readFileSync(srcPath, "utf-8")
+    .replaceAll("${BASIC_USERNAME}", "testuser")
+    .replaceAll("${BASIC_PASSWORD}", "testpass")
+    .replaceAll("${PREFIX}", prefix);
+  const mod = { exports: {} as Record<string, unknown> };
+  new Function("module", "exports", src)(mod, mod.exports);
+  return mod.exports.handler as (event: unknown) => Promise<Record<string, unknown>>;
+}
+
+function makeEvent(uri: string, authenticated: boolean) {
+  return {
+    Records: [
+      { cf: { request: { headers: authenticated ? { authorization: [{ value: authorizedFakeHeader }] } : {}, method: "GET", uri } } },
+    ],
+  };
+}
+
+async function run(
+  handler: (event: unknown) => Promise<Record<string, unknown>>,
+  uri: string,
+  authenticated: boolean,
+  expectedStatus: number | undefined,
+  expectedUri?: string
+) {
+  const response = await handler(makeEvent(uri, authenticated));
+  const testData = `(uri:${uri}, ${authenticated ? "authenticated" : "unauthenticated"})`;
+  expect(response.status).to.eq(expectedStatus, "testData:" + testData + " response:" + JSON.stringify(response));
+  if (expectedUri !== undefined) {
+    expect(response.uri).to.eq(expectedUri, "expected uri to be " + expectedUri + " testData:" + testData);
+  }
 }
 
 describe("frontendRequest lambda@edge", () => {
-  let originalEnv: string | undefined;
+  describe("without prefix (behaviours: /oauth2/*, /etusivu/* etc.)", () => {
+    const handler = loadHandler("");
 
-  before(() => {
-    originalEnv = process.env.ENVIRONMENT;
+    it("should require basic auth", async () => {
+      await run(handler, "/something", false, 401);
+      await run(handler, "/yllapito/kirjaudu", false, 401);
+    });
+
+    it("should pass authenticated requests", async () => {
+      await run(handler, "/something", true, undefined);
+      await run(handler, "/yllapito/kirjaudu", true, undefined);
+    });
+
+    it("should allow open paths without auth", async () => {
+      await run(handler, "/etusivu", false, undefined);
+      await run(handler, "/etusivu/index.html", false, undefined);
+      await run(handler, "/oauth2/callback", false, undefined);
+      await run(handler, "/favicon.ico", false, undefined);
+    });
   });
 
-  afterEach(() => {
-    process.env.ENVIRONMENT = originalEnv;
-    sinon.reset();
-  });
+  describe("with prefix (default /* behaviour)", () => {
+    const handler = loadHandler("/frontend");
 
-  after(() => {
-    sinon.restore();
-  });
+    it("should require basic auth", async () => {
+      await run(handler, "/something", false, 401);
+    });
 
-  it("should return correct response for different paths", async () => {
-    process.env.ENVIRONMENT = "prod"; // etusivu vain tuotannnossa
-    await runTest("/", false, 302, "/etusivu/index.html");
-    await runTest("/something", false, 401);
-    await runTest("/yllapito/kirjaudu", false, 401);
+    it("should rewrite uri and pass authenticated requests", async () => {
+      await run(handler, "/something", true, undefined, "/frontend/something");
+      await run(handler, "/", true, undefined, "/frontend");
+    });
 
-    // Basic auth kunnossa
-    await runTest("/something", true, undefined);
-    await runTest("/yllapito/kirjaudu", true, undefined);
+    it("should not double-prefix already prefixed uris", async () => {
+      await run(handler, "/frontend/something", true, undefined, "/frontend/something");
+    });
 
-    // Etusivu on auki kaikille
-    await runTest("/etusivu", false, undefined);
-    await runTest("/etusivu/index.html", false, undefined);
-
-    process.env.ENVIRONMENT = "dev"; // etusivu vain tuotannnossa
-    await runTest("/", false, 401);
+    it("should strip trailing slash", async () => {
+      await run(handler, "/something/", true, undefined, "/frontend/something");
+    });
   });
 });
