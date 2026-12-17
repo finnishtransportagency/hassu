@@ -46,9 +46,7 @@ export default function Layout({ children }: Props): ReactElement {
     <div className="min-h-screen relative flex flex-col">
       <NotificationBar />
       <Header />
-      <div style={{ minWidth: "90%", margin: "10px auto 10px" }}>
-        <TiedoteNotification />
-      </div>
+      <TiedoteNotification />
       <Breadcrumbs />
       <Container sx={{ marginBottom: "110px" }}>
         <main>{children}</main>
