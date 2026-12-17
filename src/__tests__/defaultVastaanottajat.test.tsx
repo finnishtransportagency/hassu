@@ -126,9 +126,7 @@ describe("defaultVastaanottajat", () => {
     });
   });
 
-  it("should use previous phase recipients if present", () => {
-    const viranomainen = IlmoitettavaViranomainen.SATAKUNNAN_ELY;
-    const viranomainenEmail = "old.satakunta@satakunta.ely.fi";
+  it("should ignore previous phase viranomainen recipients and compute from kuntaId instead", () => {
     const hameenlinnaId = 109;
     const helsinkiKuntaId = 91;
     const oldHameenlinnaEmail = "old.hameenlinna@hameenlinna.fi";
@@ -138,13 +136,14 @@ describe("defaultVastaanottajat", () => {
       status: Status.HYVAKSYTTY,
       velho: {
         kunnat: [hameenlinnaId, helsinkiKuntaId],
+        suunnittelustaVastaavaViranomainen: SuunnittelustaVastaavaViranomainen.VAYLAVIRASTO,
         __typename: "Velho",
       },
       nahtavillaoloVaihe: {
         muokkausTila: MuokkausTila.MUOKKAUS,
         __typename: "NahtavillaoloVaihe",
         ilmoituksenVastaanottajat: {
-          viranomaiset: [{ nimi: viranomainen, sahkoposti: viranomainenEmail, __typename: "ViranomaisVastaanottaja" }],
+          viranomaiset: [{ nimi: IlmoitettavaViranomainen.SATAKUNNAN_ELY, sahkoposti: "old.satakunta@satakunta.ely.fi", __typename: "ViranomaisVastaanottaja" }],
           __typename: "IlmoituksenVastaanottajat",
           kunnat: [
             { __typename: "KuntaVastaanottaja", id: hameenlinnaId, sahkoposti: oldHameenlinnaEmail },
@@ -155,8 +154,12 @@ describe("defaultVastaanottajat", () => {
     };
 
     const result = defaultVastaanottajat(projekti as Projekti, null, kirjaamot, null);
-    // Expect to only have Satakunnan ELY from previous phase
-    expect(result.viranomaiset).toEqual([{ nimi: viranomainen, sahkoposti: viranomainenEmail }]);
+    // Viranomaiset should be computed from kuntaId, not copied from previous phase
+    // Hämeenlinna -> SISA_SUOMEN_EVK, Helsinki -> UUDENMAAN_EVK
+    expect(result.viranomaiset).toEqual([
+      { nimi: IlmoitettavaViranomainen.SISA_SUOMEN_EVK, sahkoposti: "sisa_suomi@sisa_suomi.evk.fi" },
+      { nimi: IlmoitettavaViranomainen.UUDENMAAN_EVK, sahkoposti: "uusimaa@uusimaa.evk.fi" },
+    ]);
     expect(result.kunnat).toEqual([
       { id: hameenlinnaId, sahkoposti: oldHameenlinnaEmail },
       { id: helsinkiKuntaId, sahkoposti: oldHelsinkiEmail },
