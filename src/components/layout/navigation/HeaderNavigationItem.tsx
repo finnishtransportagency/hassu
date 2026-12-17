@@ -226,8 +226,8 @@ const HeaderNavigationItem = styled(
       },
       [theme.breakpoints.up("md")]: {
         position: "relative",
-        paddingTop: theme.spacing(6),
-        paddingBottom: theme.spacing(6),
+        paddingTop: theme.spacing(3),
+        paddingBottom: theme.spacing(3),
         paddingLeft: theme.spacing(2),
         paddingRight: theme.spacing(2),
       },
