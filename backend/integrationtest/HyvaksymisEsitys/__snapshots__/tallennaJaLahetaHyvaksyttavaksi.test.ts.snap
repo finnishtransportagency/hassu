@@ -4,9 +4,9 @@ exports[`Hyväksymisesityksen tallentaminen ja hyväksyttäväksi lähettäminen
 Object {
   "subject": "Valtion liikenneväylien suunnittelu: Hyväksymisesitys odottaa hyväksyntää asiatunnusVayla",
   "text": "Valtion liikenneväylien suunnittelu -järjestelmän projektistasi Projektin nimi on luotu hyväksymisesitys, joka odottaa hyväksyntääsi.
-  
+
 Voit tarkastella hyväksymisesitystä osoitteessa https://localhost:3000/yllapito/projekti/Testi1/hyvaksymisesitys
-    
+
 Sait tämän viestin, koska sinut on merkitty projektin projektipäälliköksi. Tämä on automaattinen sähköposti, johon ei voi vastata.",
   "to": Array [
     "email@email.com",

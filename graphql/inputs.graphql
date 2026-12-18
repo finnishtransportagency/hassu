@@ -615,7 +615,8 @@ input HyvaksymispaatosInput {
 
 input PalveluPalauteInput {
   arvosana: Int!
-  kehitysehdotus: String
+  osaAlueet: [String!]
+  tarkempi: String
 }
 
 enum TestiKomento {

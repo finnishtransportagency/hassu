@@ -34,7 +34,7 @@ import assert from "assert";
 import { IVpc, Vpc } from "aws-cdk-lib/aws-ec2";
 import { RetentionDays } from "aws-cdk-lib/aws-logs";
 
-const lambdaRuntime = lambda.Runtime.NODEJS_22_X;
+const lambdaRuntime = lambda.Runtime.NODEJS_24_X;
 const insightsVersion = LambdaInsightsVersion.fromInsightVersionArn(
   "arn:aws:lambda:eu-west-1:580247275435:layer:LambdaInsightsExtension:66"
 );
@@ -704,6 +704,7 @@ export class HassuBackendStack extends Stack {
         PARAMETERS_SECRETS_EXTENSION_LOG_LEVEL: "ERROR",
         TABLE_KIINTEISTONOMISTAJA: this.props.kiinteistonomistajaTable.tableName,
         TABLE_PROJEKTI: this.props.projektiTable.tableName,
+        YLLAPITO_BUCKET_NAME: this.props.yllapitoBucket.bucketName,
       },
       tracing: Tracing.ACTIVE,
       insightsVersion,
@@ -722,6 +723,7 @@ export class HassuBackendStack extends Stack {
     kiinteistoSQS.grantConsumeMessages(kiinteistoLambda);
     kiinteistoLambda.addEventSource(new SqsEventSource(kiinteistoSQS, { maxConcurrency: 3 }));
     this.props.kiinteistonomistajaTable.grantFullAccess(kiinteistoLambda);
+    this.props.yllapitoBucket.grantRead(kiinteistoLambda);
     const updateSynkronointiPolicy = new PolicyStatement({
       effect: Effect.ALLOW,
       resources: [this.props.projektiTable.tableArn],
