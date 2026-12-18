@@ -104,6 +104,14 @@ class HyvaksymisPaatosVaiheTilaManager extends AbstractHyvaksymisPaatosVaiheTila
     return hyvaksymisPaatosVaihe;
   }
 
+  protected getVaiheOrNull(projekti: DBProjekti): HyvaksymisPaatosVaihe | null {
+    return projekti.hyvaksymisPaatosVaihe ?? null;
+  }
+
+  async clearDraftAfterApproval(projekti: DBProjekti): Promise<void> {
+    await projektiDatabase.saveProjektiWithoutLocking({ oid: projekti.oid, hyvaksymisPaatosVaihe: null });
+  }
+
   getVaiheAineisto(projekti: DBProjekti): VaiheTiedostoManager<HyvaksymisPaatosVaihe, HyvaksymisPaatosVaiheJulkaisu> {
     return new ProjektiTiedostoManager(projekti).getHyvaksymisPaatosVaihe();
   }
