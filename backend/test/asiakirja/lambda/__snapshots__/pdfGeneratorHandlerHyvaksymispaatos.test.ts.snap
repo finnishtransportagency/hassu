@@ -1,4 +1,4 @@
-// Jest Snapshot v1, https://goo.gl/fbAQLP
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
 exports[`pdfGeneratorHandlerHyvaksymispaatos generate kiinteiston omistaja pdf rata ely osoitetiedoilla 1`] = `
 "Uudenmaan ELY-keskusPL 3600521 HELSINKITessa TestiläHenrikintie 14 B00370 HELSINKIELY/456

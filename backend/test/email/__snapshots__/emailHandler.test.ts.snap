@@ -1,4 +1,4 @@
-// Jest Snapshot v1, https://goo.gl/fbAQLP
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
 exports[`emailHandler aloituskuulutus approval should send emails and attachments succesfully 1`] = `
 Object {

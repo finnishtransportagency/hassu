@@ -1,4 +1,4 @@
-// Jest Snapshot v1, https://goo.gl/fbAQLP
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
 exports[`jaaProjekti with admin user and correct parameters should copy projekti's fields and mark each julkaisu as copied 1`] = `
 Object {

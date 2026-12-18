@@ -1,4 +1,4 @@
-// Jest Snapshot v1, https://goo.gl/fbAQLP
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
 exports[`pdfGeneratorHandler generate kiinteiston omistaja pdf rata ely ei osoitetta 1`] = `
 "ELY/456
