@@ -35,6 +35,9 @@ export function adaptHyvaksymisPaatosVaiheToAPI(
   hyvaksymisPaatosVaiheJulkaisut: PaatosVaiheJulkaisu[] | null | undefined
 ): API.HyvaksymisPaatosVaihe | undefined {
   if (!hyvaksymisPaatosVaihe) {
+    if (findJulkaisuWithTila(hyvaksymisPaatosVaiheJulkaisut, API.KuulutusJulkaisuTila.HYVAKSYTTY)) {
+      return { __typename: "HyvaksymisPaatosVaihe", muokkausTila: API.MuokkausTila.LUKU };
+    }
     return undefined;
   }
   const {

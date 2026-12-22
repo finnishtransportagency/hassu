@@ -1110,4 +1110,112 @@ describe("getProjektiStatus", () => {
     const status = await GetProjektiStatus.getProjektiStatus(projekti);
     expect(status).to.eql(API.Status.EPAAKTIIVINEN_3);
   });
+
+  // ── Regression: cleared draft (vaihe = null) after approval ─────────────────
+
+  describe("cleared draft after approval (vaihe = null, julkaisu = HYVAKSYTTY)", () => {
+    it("returns NAHTAVILLAOLO when nahtavillaoloVaihe is null but julkaisu is HYVAKSYTTY and kuulutusaika not over", async () => {
+      MockDate.set("2000-01-01");
+      const projekti = {
+        ...baseProjekti,
+        nahtavillaoloVaihe: null,
+        nahtavillaoloVaiheJulkaisut: [
+          {
+            tila: API.KuulutusJulkaisuTila.HYVAKSYTTY,
+            kuulutusVaihePaattyyPaiva: "2000-12-31",
+            id: 1,
+            kuulutusYhteystiedot: {},
+            yhteystiedot: [],
+            velho: baseProjekti.velho,
+          },
+        ],
+      };
+      const status = await GetProjektiStatus.getProjektiStatus(projekti);
+      expect(status).to.eql(API.Status.NAHTAVILLAOLO);
+    });
+
+    it("returns HYVAKSYMISMENETTELYSSA when hyvaksymisPaatosVaihe is null but julkaisu is HYVAKSYTTY and nahtavillaolo is over", async () => {
+      MockDate.set("2000-01-02");
+      const projekti = {
+        ...baseProjekti,
+        nahtavillaoloVaiheJulkaisut: [
+          {
+            tila: API.KuulutusJulkaisuTila.HYVAKSYTTY,
+            kuulutusVaihePaattyyPaiva: "2000-01-01",
+            id: 1,
+            kuulutusYhteystiedot: {},
+            yhteystiedot: [],
+            velho: baseProjekti.velho,
+          },
+        ],
+        hyvaksymisPaatosVaihe: null,
+        hyvaksymisPaatosVaiheJulkaisut: [
+          {
+            tila: API.KuulutusJulkaisuTila.HYVAKSYTTY,
+            kuulutusVaihePaattyyPaiva: "2001-01-01",
+            id: 1,
+            kuulutusYhteystiedot: {},
+            yhteystiedot: [],
+            velho: baseProjekti.velho,
+          },
+        ],
+      };
+      const status = await GetProjektiStatus.getProjektiStatus(projekti);
+      expect(status).to.eql(API.Status.HYVAKSYMISMENETTELYSSA);
+    });
+
+    it("returns JATKOPAATOS_1 when jatkoPaatos1Vaihe is null but julkaisu is HYVAKSYTTY and kuulutusaika not over", async () => {
+      MockDate.set("2000-07-01");
+      const projekti = {
+        ...baseProjekti,
+        kasittelynTila: {
+          ensimmainenJatkopaatos: {
+            paatoksenPvm: "2000-01-01",
+            asianumero: "asianumero",
+            aktiivinen: true,
+          },
+        },
+        jatkoPaatos1Vaihe: null,
+        jatkoPaatos1VaiheJulkaisut: [
+          {
+            tila: API.KuulutusJulkaisuTila.HYVAKSYTTY,
+            kuulutusVaihePaattyyPaiva: "2000-01-01",
+            id: 1,
+            kuulutusYhteystiedot: {},
+            yhteystiedot: [],
+            velho: baseProjekti.velho,
+          },
+        ],
+      };
+      const status = await GetProjektiStatus.getProjektiStatus(projekti);
+      expect(status).to.eql(API.Status.JATKOPAATOS_1);
+    });
+
+    it("returns JATKOPAATOS_2 when jatkoPaatos2Vaihe is null but julkaisu is HYVAKSYTTY and kuulutusaika not over", async () => {
+      MockDate.set("2000-07-01");
+      const projekti = {
+        ...baseProjekti,
+        kasittelynTila: {
+          toinenJatkopaatos: {
+            paatoksenPvm: "2000-01-01",
+            asianumero: "asianumero",
+            aktiivinen: true,
+          },
+        },
+        jatkoPaatos2Vaihe: null,
+        jatkoPaatos2VaiheJulkaisut: [
+          {
+            tila: API.KuulutusJulkaisuTila.HYVAKSYTTY,
+            kuulutusVaihePaattyyPaiva: "2000-01-01",
+            id: 1,
+            kuulutusYhteystiedot: {},
+            yhteystiedot: [],
+            velho: baseProjekti.velho,
+          },
+        ],
+      };
+      const status = await GetProjektiStatus.getProjektiStatus(projekti);
+      expect(status).to.eql(API.Status.JATKOPAATOS_2);
+    });
+  });
 });

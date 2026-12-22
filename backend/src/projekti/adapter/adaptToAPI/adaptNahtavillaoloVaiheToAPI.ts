@@ -50,6 +50,8 @@ export function adaptNahtavillaoloVaiheToAPI(
       uudelleenKuulutus: adaptUudelleenKuulutusToAPI(uudelleenKuulutus),
       aineistoMuokkaus: adaptAineistoMuokkausToAPI(aineistoMuokkaus),
     };
+  } else if (findJulkaisuWithTila(nahtavillaoloVaiheJulkaisut, API.KuulutusJulkaisuTila.HYVAKSYTTY)) {
+    return { __typename: "NahtavillaoloVaihe", muokkausTila: API.MuokkausTila.LUKU };
   } else if (findJulkaisuWithTila(nahtavillaoloVaiheJulkaisut, API.KuulutusJulkaisuTila.MIGROITU)) {
     return { __typename: "NahtavillaoloVaihe", muokkausTila: API.MuokkausTila.MIGROITU };
   }
