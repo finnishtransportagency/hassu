@@ -167,7 +167,7 @@ export abstract class TilaManager<T extends GenericVaihe, Y> {
 
   private async uudelleenkuulutaInternal(projekti: DBProjekti) {
     this.checkUudelleenkuulutusPriviledges(projekti);
-    auditLog.info("Uudelleenkuuluta", { vaihe: this.getVaihe(projekti) });
+    auditLog.info("Uudelleenkuuluta", { vaihe: this.vaihe });
     await this.uudelleenkuuluta(projekti);
   }
 
