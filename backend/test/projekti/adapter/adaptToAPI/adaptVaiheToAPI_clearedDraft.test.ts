@@ -31,6 +31,14 @@ describe("adaptToAPI cleared draft regression", () => {
       expect(result!.muokkausTila).to.eql(API.MuokkausTila.LUKU);
     });
 
+    it("returns aineistoNahtavilla from julkaisu when vaihe is null but julkaisu is HYVAKSYTTY", () => {
+      const aineistoNahtavilla = [{ dokumenttiOid: "1", nimi: "testi.pdf", tila: API.AineistoTila.VALMIS, uuid: "uuid-1" }];
+      const julkaisut = [{ ...baseJulkaisu, tila: API.KuulutusJulkaisuTila.HYVAKSYTTY, aineistoNahtavilla }] as any;
+      const result = adaptNahtavillaoloVaiheToAPI({ oid: "1" } as any, null, julkaisut);
+      expect(result).to.exist;
+      expect(result!.aineistoNahtavilla).to.exist;
+    });
+
     it("returns muokkausTila MIGROITU when vaihe is null and julkaisu is MIGROITU", () => {
       const julkaisut = [{ ...baseJulkaisu, tila: API.KuulutusJulkaisuTila.MIGROITU }] as any;
       const result = adaptNahtavillaoloVaiheToAPI({} as any, null, julkaisut);

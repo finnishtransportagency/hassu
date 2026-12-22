@@ -51,7 +51,13 @@ export function adaptNahtavillaoloVaiheToAPI(
       aineistoMuokkaus: adaptAineistoMuokkausToAPI(aineistoMuokkaus),
     };
   } else if (findJulkaisuWithTila(nahtavillaoloVaiheJulkaisut, API.KuulutusJulkaisuTila.HYVAKSYTTY)) {
-    return { __typename: "NahtavillaoloVaihe", muokkausTila: API.MuokkausTila.LUKU };
+    const hyvaksyttyJulkaisu = findJulkaisuWithTila(nahtavillaoloVaiheJulkaisut, API.KuulutusJulkaisuTila.HYVAKSYTTY)!;
+    const paths = new ProjektiPaths(dbProjekti.oid).nahtavillaoloVaihe(hyvaksyttyJulkaisu);
+    return {
+      __typename: "NahtavillaoloVaihe",
+      muokkausTila: API.MuokkausTila.LUKU,
+      aineistoNahtavilla: adaptAineistotToAPI(hyvaksyttyJulkaisu.aineistoNahtavilla, paths),
+    };
   } else if (findJulkaisuWithTila(nahtavillaoloVaiheJulkaisut, API.KuulutusJulkaisuTila.MIGROITU)) {
     return { __typename: "NahtavillaoloVaihe", muokkausTila: API.MuokkausTila.MIGROITU };
   }
