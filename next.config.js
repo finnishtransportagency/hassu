@@ -41,6 +41,31 @@ function setupLocalDevelopmentMode(config, env) {
    */
   config = {
     ...config,
+    // dev, test, training ja prod ympäristöissä CSP asetetaan Cloudfrontissa
+    // katso: deployment/lib/hassu-frontend.ts
+    async headers() {
+      const securityHeaders = [
+        {
+          key: "Content-Security-Policy",
+          value: [
+            "default-src 'self'",
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+            "style-src 'self' 'unsafe-inline'",
+            "img-src 'self' blob: data:",
+            "font-src 'self'",
+            `connect-src 'self' https://hassu-${BaseConfig.env}-upload.s3.eu-west-1.amazonaws.com`,
+            "frame-src https://www.youtube.com https://player.vimeo.com",
+            "object-src 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+            "frame-ancestors 'none'",
+          ].join("; "),
+        },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      ];
+      return [{ source: "/(.*)", headers: securityHeaders }];
+    },
     async rewrites() {
       return [
         {
@@ -94,39 +119,7 @@ function setupLocalDevelopmentMode(config, env) {
   return config;
 }
 
-function createSecurityHeaders(isLocalDev) {
-  return [
-    {
-      key: "Content-Security-Policy",
-      value: [
-        "default-src 'self'",
-        `script-src 'self' 'unsafe-inline'${isLocalDev ? " 'unsafe-eval'" : ""}`,
-        "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' blob: data:",
-        "font-src 'self'",
-        "connect-src 'self'",
-        "frame-src https://www.youtube.com https://player.vimeo.com",
-        "object-src 'none'",
-        "base-uri 'self'",
-        "form-action 'self'",
-        "frame-ancestors 'none'",
-        ...(isLocalDev ? [] : ["upgrade-insecure-requests"]),
-      ].join("; "),
-    },
-    {
-      key: "X-Content-Type-Options",
-      value: "nosniff",
-    },
-    {
-      key: "Referrer-Policy",
-      value: "strict-origin-when-cross-origin",
-    },
-  ];
-}
-
 module.exports = (phase) => {
-  const isLocalDev = phase === PHASE_DEVELOPMENT_SERVER;
-
   /**
    * @type {import("next").NextConfig}
    */
@@ -139,11 +132,8 @@ module.exports = (phase) => {
     output: "standalone",
     // Määritellään workspace root eksplisiittisesti välttääksemme varoituksen useista lockfileista
     outputFileTracingRoot: __dirname,
-    async headers() {
-      return [{ source: "/(.*)", headers: createSecurityHeaders(isLocalDev) }];
-    },
   };
-  if (isLocalDev) {
+  if (phase === PHASE_DEVELOPMENT_SERVER) {
     config = setupLocalDevelopmentMode(config);
   } else {
     // actual env variables are provided runtime
