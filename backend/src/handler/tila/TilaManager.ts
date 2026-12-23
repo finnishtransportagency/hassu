@@ -37,6 +37,8 @@ export abstract class TilaManager<T extends GenericVaihe, Y> {
 
   abstract getVaihe(projekti: DBProjekti): T;
 
+  abstract getVaiheOrUndefined(projekti: DBProjekti): T | undefined;
+
   abstract getVaiheAineisto(projekti: DBProjekti): VaiheTiedostoManager<T, Y>;
 
   public async siirraTila({ oid, syy, toiminto, tyyppi }: TilaSiirtymaInput): Promise<void> {
@@ -100,26 +102,26 @@ export abstract class TilaManager<T extends GenericVaihe, Y> {
   private async palaaInternal(projekti: DBProjekti) {
     this.checkPriviledgesForPalaa();
     this.validatePalaa(projekti);
-    auditLog.info("Palaa nykyisestä vaiheesta taaksepäin:", { vaihe: this.getVaihe(projekti) });
+    auditLog.info("Palaa nykyisestä vaiheesta taaksepäin:", { vaihe: this.getVaiheOrUndefined(projekti) });
     await this.palaa(projekti);
   }
 
   private async avaaAineistoMuokkausInternal(projekti: DBProjekti) {
     this.checkPriviledgesAvaaAineistoMuokkaus(projekti);
-    auditLog.info("Avataan aineistomuokkaus", { vaihe: this.getVaihe(projekti) });
+    auditLog.info("Avataan aineistomuokkaus", { vaihe: this.getVaiheOrUndefined(projekti) });
     await this.avaaAineistoMuokkaus(projekti);
   }
 
   private async peruAineistoMuokkausInternal(projekti: DBProjekti) {
     this.checkPriviledgesPeruAineistoMuokkaus(projekti);
-    auditLog.info("Perutaan aineistomuokkaus", { vaihe: this.getVaihe(projekti) });
+    auditLog.info("Perutaan aineistomuokkaus", { vaihe: this.getVaiheOrUndefined(projekti) });
     await this.peruAineistoMuokkaus(projekti);
   }
 
   private async lisaaUusiKierrosInternal(projekti: DBProjekti) {
     this.checkPriviledgesLisaaKierros(projekti);
     this.validateLisaaKierros(projekti);
-    auditLog.info("Lisaa kierros", { vaihe: this.getVaihe(projekti) });
+    auditLog.info("Lisaa kierros", { vaihe: this.getVaiheOrUndefined(projekti) });
     await this.lisaaUusiKierros(projekti);
   }
 
@@ -128,19 +130,19 @@ export abstract class TilaManager<T extends GenericVaihe, Y> {
     this.validateSendForApproval(projekti);
     this.validateKunnatHasBeenSet(projekti);
     await this.validateAsianhallintaValmiinaSiirtoon(projekti);
-    auditLog.info("Lähetä hyväksyttäväksi", { vaihe: this.getVaihe(projekti) });
+    auditLog.info("Lähetä hyväksyttäväksi", { vaihe: this.getVaiheOrUndefined(projekti) });
     await this.sendForApproval(projekti, kayttaja, tilasiirtymaTyyppi);
   }
 
   private async rejectInternal(projekti: DBProjekti, syy: string) {
     this.checkPriviledgesApproveReject(projekti);
-    auditLog.info("Hylkää hyväksyntä", { vaihe: this.getVaihe(projekti) });
+    auditLog.info("Hylkää hyväksyntä", { vaihe: this.getVaiheOrUndefined(projekti) });
     await this.reject(projekti, syy);
   }
 
   private async rejectAndPeruAineistoMuokkausInternal(projekti: DBProjekti, syy: string) {
     this.checkPriviledgesApproveReject(projekti);
-    auditLog.info("Hylkää aineistomuokkauksen hyväksyntä", { vaihe: this.getVaihe(projekti) });
+    auditLog.info("Hylkää aineistomuokkauksen hyväksyntä", { vaihe: this.getVaiheOrUndefined(projekti) });
     await this.rejectAndPeruAineistoMuokkaus(projekti, syy);
   }
 
@@ -148,7 +150,7 @@ export abstract class TilaManager<T extends GenericVaihe, Y> {
     const kayttaja = this.checkPriviledgesApproveReject(projekti);
     this.validateKunnatHasBeenSet(projekti);
     await this.validateAsianhallintaValmiinaSiirtoon(projekti);
-    auditLog.info("Hyväksy julkaistavaksi:", { vaihe: this.getVaihe(projekti) });
+    auditLog.info("Hyväksy julkaistavaksi:", { vaihe: this.getVaiheOrUndefined(projekti) });
     await this.approve(projekti, kayttaja);
   }
 
@@ -167,7 +169,7 @@ export abstract class TilaManager<T extends GenericVaihe, Y> {
 
   private async uudelleenkuulutaInternal(projekti: DBProjekti) {
     this.checkUudelleenkuulutusPriviledges(projekti);
-    auditLog.info("Uudelleenkuuluta", { vaihe: this.getVaihe(projekti) });
+    auditLog.info("Uudelleenkuuluta", { vaihe: this.getVaiheOrUndefined(projekti) });
     await this.uudelleenkuuluta(projekti);
   }
 

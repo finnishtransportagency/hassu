@@ -71,9 +71,7 @@ async function getProjektiStatus(projekti: ProjektiForGetStatus) {
   const jatkoPaatos2VaiheAineistoKunnossa =
     aineistoNahtavillaIsOk(jatkoPaatos2Vaihe?.aineistoNahtavilla, aineistoKategoriat) && !!jatkoPaatos2Vaihe?.hyvaksymisPaatos?.length;
 
-  const jatkoPaatos2MuokkausTila = jatkoPaatos2Vaihe
-    ? adaptMuokkausTila(jatkoPaatos2Vaihe, projekti.jatkoPaatos2VaiheJulkaisut)
-    : API.MuokkausTila.MUOKKAUS;
+  const jatkoPaatos2MuokkausTila = adaptMuokkausTilaFromJulkaisut(jatkoPaatos2Vaihe, projekti.jatkoPaatos2VaiheJulkaisut);
 
   const kasittelynTila = projekti.kasittelynTila;
 
@@ -100,9 +98,7 @@ async function getProjektiStatus(projekti: ProjektiForGetStatus) {
   const jatkoPaatos1VaiheAineistoKunnossa =
     aineistoNahtavillaIsOk(jatkoPaatos1Vaihe?.aineistoNahtavilla, aineistoKategoriat) && !!jatkoPaatos1Vaihe?.hyvaksymisPaatos?.length;
 
-  const jatkoPaatos1MuokkausTila = jatkoPaatos1Vaihe
-    ? adaptMuokkausTila(jatkoPaatos1Vaihe, projekti.jatkoPaatos1VaiheJulkaisut)
-    : API.MuokkausTila.MUOKKAUS;
+  const jatkoPaatos1MuokkausTila = adaptMuokkausTilaFromJulkaisut(jatkoPaatos1Vaihe, projekti.jatkoPaatos1VaiheJulkaisut);
 
   if (projektinStatusOnVahintaanJatkoPaatos1({ kasittelynTila, jatkoPaatos1VaiheAineistoKunnossa, jatkoPaatos1MuokkausTila })) {
     return API.Status.JATKOPAATOS_1;
@@ -131,9 +127,10 @@ async function getProjektiStatus(projekti: ProjektiForGetStatus) {
     aineistoNahtavillaIsOk(projekti.hyvaksymisPaatosVaihe?.aineistoNahtavilla, aineistoKategoriat) &&
     !!projekti.hyvaksymisPaatosVaihe?.hyvaksymisPaatos?.length;
 
-  const hyvaksymisPaatosVaiheMuokkausTila = projekti.hyvaksymisPaatosVaihe
-    ? adaptMuokkausTila(projekti.hyvaksymisPaatosVaihe, projekti.hyvaksymisPaatosVaiheJulkaisut)
-    : API.MuokkausTila.MUOKKAUS;
+  const hyvaksymisPaatosVaiheMuokkausTila = adaptMuokkausTilaFromJulkaisut(
+    projekti.hyvaksymisPaatosVaihe,
+    projekti.hyvaksymisPaatosVaiheJulkaisut
+  );
 
   if (
     projektinStatusOnVahintaanHyvaksytty({
@@ -166,9 +163,7 @@ async function getProjektiStatus(projekti: ProjektiForGetStatus) {
     return API.Status.HYVAKSYMISMENETTELYSSA_AINEISTOT;
   }
 
-  const nahtavillaoloMuokkausTila = projekti.nahtavillaoloVaihe
-    ? adaptMuokkausTila(projekti.nahtavillaoloVaihe, projekti.nahtavillaoloVaiheJulkaisut)
-    : API.MuokkausTila.MUOKKAUS;
+  const nahtavillaoloMuokkausTila = adaptMuokkausTilaFromJulkaisut(projekti.nahtavillaoloVaihe, projekti.nahtavillaoloVaiheJulkaisut);
 
   if (
     projektinStatusOnVahintaanNahtavillaolo({
@@ -193,6 +188,27 @@ async function getProjektiStatus(projekti: ProjektiForGetStatus) {
   }
 
   return API.Status.ALOITUSKUULUTUS;
+}
+
+// When a draft (vaihe) has been cleared after approval, derive muokkausTila from julkaisut alone.
+function adaptMuokkausTilaFromJulkaisut(
+  vaihe: object | null | undefined,
+  julkaisut: GenericDbKuulutusJulkaisu[] | null | undefined
+): API.MuokkausTila {
+  if (vaihe) {
+    return adaptMuokkausTila(vaihe as Parameters<typeof adaptMuokkausTila>[0], julkaisut);
+  }
+  // Draft cleared: derive from julkaisut only (no aineistoMuokkaus / uudelleenKuulutus possible)
+  if (findJulkaisuWithTila(julkaisut, API.KuulutusJulkaisuTila.ODOTTAA_HYVAKSYNTAA)) {
+    return API.MuokkausTila.LUKU;
+  }
+  if (findJulkaisuWithTila(julkaisut, API.KuulutusJulkaisuTila.HYVAKSYTTY)) {
+    return API.MuokkausTila.LUKU;
+  }
+  if (julkaisut?.length && julkaisut[julkaisut.length - 1].tila === API.KuulutusJulkaisuTila.MIGROITU) {
+    return API.MuokkausTila.MIGROITU;
+  }
+  return API.MuokkausTila.MUOKKAUS;
 }
 
 function aineistoNahtavillaIsOk(aineistoNahtavilla: Aineisto[] | null | undefined, aineistoKategoriat: string[]): boolean {

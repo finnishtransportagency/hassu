@@ -350,6 +350,10 @@ class VuorovaikutusKierrosTilaManager extends TilaManager<VuorovaikutusKierros, 
     return projekti.vuorovaikutusKierros;
   }
 
+  getVaiheOrUndefined(projekti: DBProjekti): VuorovaikutusKierros | undefined {
+    return projekti.vuorovaikutusKierros ?? undefined;
+  }
+
   getVaiheAineisto(projekti: DBProjekti): VaiheTiedostoManager<VuorovaikutusKierros, VuorovaikutusKierrosJulkaisu> {
     return new ProjektiTiedostoManager(projekti).getVuorovaikutusKierros();
   }
