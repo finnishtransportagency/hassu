@@ -338,7 +338,7 @@ export abstract class KuulutusTilaManager<
     // Override in subclasses to clear draft after approval
   }
 
-  protected getVaiheOrNull(_projekti: DBProjekti): T | null {
+  getVaiheOrUndefined(_projekti: DBProjekti): T | undefined {
     // Subclasses that clear draft after approval override this.
     // Returning non-null here means ensureVaiheExists is a no-op by default.
     // Cast needed because T is generic; subclasses return the correct type.
@@ -356,7 +356,7 @@ export abstract class KuulutusTilaManager<
   abstract returnKuulutusWithoutSaamePDFs(kuulutus: T): T;
 
   private async ensureVaiheExists(projekti: DBProjekti): Promise<DBProjekti> {
-    if (this.getVaiheOrNull(projekti)) {
+    if (this.getVaiheOrUndefined(projekti)) {
       return projekti;
     }
     const julkaisut = this.getJulkaisut(projekti);

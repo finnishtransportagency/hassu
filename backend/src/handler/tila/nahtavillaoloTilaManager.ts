@@ -198,8 +198,8 @@ class NahtavillaoloTilaManager extends KuulutusTilaManager<NahtavillaoloVaihe, N
     return vaihe;
   }
 
-  protected getVaiheOrNull(projekti: DBProjekti): NahtavillaoloVaihe | null {
-    return projekti.nahtavillaoloVaihe ?? null;
+  getVaiheOrUndefined(projekti: DBProjekti): NahtavillaoloVaihe | undefined {
+    return projekti.nahtavillaoloVaihe ?? undefined;
   }
 
   async clearDraftAfterApproval(projekti: DBProjekti): Promise<void> {

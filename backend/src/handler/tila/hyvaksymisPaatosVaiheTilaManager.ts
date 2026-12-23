@@ -104,8 +104,8 @@ class HyvaksymisPaatosVaiheTilaManager extends AbstractHyvaksymisPaatosVaiheTila
     return hyvaksymisPaatosVaihe;
   }
 
-  protected getVaiheOrNull(projekti: DBProjekti): HyvaksymisPaatosVaihe | null {
-    return projekti.hyvaksymisPaatosVaihe ?? null;
+  getVaiheOrUndefined(projekti: DBProjekti): HyvaksymisPaatosVaihe | undefined {
+    return projekti.hyvaksymisPaatosVaihe ?? undefined;
   }
 
   async clearDraftAfterApproval(projekti: DBProjekti): Promise<void> {

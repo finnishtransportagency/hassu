@@ -94,8 +94,8 @@ class JatkoPaatos2VaiheTilaManager extends AbstractHyvaksymisPaatosVaiheTilaMana
     return vaihe;
   }
 
-  protected getVaiheOrNull(projekti: DBProjekti): HyvaksymisPaatosVaihe | null {
-    return projekti.jatkoPaatos2Vaihe ?? null;
+  getVaiheOrUndefined(projekti: DBProjekti): HyvaksymisPaatosVaihe | undefined {
+    return projekti.jatkoPaatos2Vaihe ?? undefined;
   }
 
   async clearDraftAfterApproval(projekti: DBProjekti): Promise<void> {

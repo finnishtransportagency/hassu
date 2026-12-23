@@ -13,7 +13,7 @@ import { projektiSchedulerService } from "../../../src/sqsEvents/projektiSchedul
 import { parameters } from "../../../src/aws/parameters";
 import { mockSaveProjektiToVelho, VelhoStub } from "../../../integrationtest/api/testUtil/util";
 import { eventSqsClient } from "../../../src/sqsEvents/eventSqsClient";
-import { KuulutusJulkaisuTila } from "hassu-common/graphql/apiModel";
+import { KuulutusJulkaisuTila, TilasiirtymaToiminto, TilasiirtymaTyyppi } from "hassu-common/graphql/apiModel";
 import { mockClient } from "aws-sdk-client-mock";
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 
@@ -275,6 +275,38 @@ describe("nahtavillaoloTilaManager (clear draft after approval)", () => {
         "Ei julkaisua, josta palauttaa luonnos"
       );
     });
+  });
+
+  // ── siirraTila audit log paths with null draft ────────────────────────────────
+
+  describe("siirraTila audit log paths with null draft", () => {
+    beforeEach(() => {
+      MockDate.set("2022-06-18");
+      sinon.stub(projektiSchedulerService, "synchronizeProjektiFiles").resolves();
+      sinon.stub(projektiSchedulerService, "updateProjektiSynchronizationSchedule").resolves();
+      sinon.stub(fileService, "copyYllapitoFolder");
+    });
+
+    it("AVAA_AINEISTOMUOKKAUS via siirraTila should not throw 'Projektilla ei ole nahtavillaoloVaihetta' when draft is null", async () => {
+      // Regression: avaaAineistoMuokkausInternal used this.getVaihe(projekti) in audit log
+      // which threw when draft was null. Fixed to use getVaiheOrUndefined.
+      // First loadProjektiByOid call (siirraTila) returns null draft.
+      // Second call (reloadProjekti inside ensureVaiheExists) returns project with draft restored.
+      const projektiWithNullDraft: DBProjekti = { ...projekti, nahtavillaoloVaihe: undefined };
+      sinon
+        .stub(projektiDatabase, "loadProjektiByOid")
+        .onFirstCall()
+        .resolves(projektiWithNullDraft)
+        .onSecondCall()
+        .resolves(projekti);
+
+      const error: Error = await nahtavillaoloTilaManager
+        .siirraTila({ oid: projekti.oid, toiminto: TilasiirtymaToiminto.AVAA_AINEISTOMUOKKAUS, tyyppi: TilasiirtymaTyyppi.NAHTAVILLAOLO })
+        .then(() => new Error("expected rejection"))
+        .catch((e: Error) => e);
+      expect(error.message).to.not.include("Projektilla ei ole nahtavillaoloVaihetta");
+    });
+
   });
 
   // ── peruAineistoMuokkaus with null draft ────────────────────────────────────
