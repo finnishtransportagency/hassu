@@ -83,6 +83,7 @@ import {
   TallennaHyvaksymisEsitysInput,
   TallennaHyvaksymisesitysMutationVariables,
   TallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksiMutationVariables,
+  TallennaHyvaksymisEsitysJaLahetaAllekirjoittajalleMutationVariables,
   PalautaHyvaksymisEsitysMutationVariables,
   PalautaInput,
   TilaMuutosInput,
@@ -159,6 +160,12 @@ export const apiConfig: ApiConfig = {
     name: "tallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksi",
     operationType: OperationType.Mutation,
     graphql: mutations.tallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksi,
+    isYllapitoOperation: true,
+  },
+  tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle: {
+    name: "tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle",
+    operationType: OperationType.Mutation,
+    graphql: mutations.tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle,
     isYllapitoOperation: true,
   },
   palautaHyvaksymisEsitys: {
@@ -544,6 +551,12 @@ export abstract class AbstractApi {
     return await this.callYllapitoAPI(apiConfig.tallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksi, {
       input,
     } as TallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksiMutationVariables);
+  }
+
+  async tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle(input: TallennaHyvaksymisEsitysInput): Promise<string> {
+    return await this.callYllapitoAPI(apiConfig.tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle, {
+      input,
+    } as TallennaHyvaksymisEsitysJaLahetaAllekirjoittajalleMutationVariables);
   }
 
   async palautaHyvaksymisEsitys(input: PalautaInput): Promise<string> {

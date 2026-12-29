@@ -9,7 +9,11 @@ import { ProjektiFixture } from "../fixture/projektiFixture";
 import { PersonSearchFixture } from "../personSearch/lambda/personSearchFixture";
 import { Readable } from "stream";
 import { expectAwsCalls, S3Mock } from "../aws/awsMock";
-import { createKuukausiEpaaktiiviseenEmail, createKuulutusHyvaksyttavanaEmail } from "../../src/email/emailTemplates";
+import {
+  createHyvaksymisesitysAllekirjoittajalleEmail,
+  createKuukausiEpaaktiiviseenEmail,
+  createKuulutusHyvaksyttavanaEmail,
+} from "../../src/email/emailTemplates";
 import { aloitusKuulutusTilaManager } from "../../src/handler/tila/aloitusKuulutusTilaManager";
 import { UserFixture } from "../fixture/userFixture";
 import { fileService } from "../../src/files/fileService";
@@ -38,12 +42,8 @@ describe("emailHandler", () => {
   let updateAloitusKuulutusJulkaisuStub: sinon.SinonStub;
   let putNahtavillaoloKuulutusJulkaisuStub: sinon.SinonStub;
   let putJulkaisutStub: sinon.SinonStub;
-  let saveProjektiStub: sinon.SinonStub;
   let publishProjektiFileStub: sinon.SinonStub;
   let synchronizeProjektiFilesStub: sinon.SinonStub;
-  let isAsianhallintaIntegrationEnabledStub: sinon.SinonStub;
-  let isUspaIntegrationEnabledStub: sinon.SinonStub;
-  let isSuomiFiViestitIntegrationEnabledStub: sinon.SinonStub;
   let fixture: ProjektiFixture;
   let personSearchFixture: PersonSearchFixture;
 
@@ -57,13 +57,13 @@ describe("emailHandler", () => {
     updateAloitusKuulutusJulkaisuStub = sinon.stub(projektiDatabase.aloitusKuulutusJulkaisut, "update");
     putNahtavillaoloKuulutusJulkaisuStub = sinon.stub(nahtavillaoloVaiheJulkaisuDatabase, "put");
     putJulkaisutStub = sinon.stub(projektiEntityDatabase, "put");
-    saveProjektiStub = sinon.stub(projektiDatabase, "saveProjekti").resolves();
+    sinon.stub(projektiDatabase, "saveProjekti").resolves();
     publishProjektiFileStub = sinon.stub(fileService, "publishProjektiFile");
     synchronizeProjektiFilesStub = sinon.stub(projektiSchedulerService, "synchronizeProjektiFiles");
     sinon.stub(projektiSchedulerService, "updateProjektiSynchronizationSchedule").resolves();
-    isAsianhallintaIntegrationEnabledStub = sinon.stub(parameters, "isAsianhallintaIntegrationEnabled");
-    isUspaIntegrationEnabledStub = sinon.stub(parameters, "isUspaIntegrationEnabled");
-    isSuomiFiViestitIntegrationEnabledStub = sinon.stub(parameters, "isSuomiFiViestitIntegrationEnabled");
+    sinon.stub(parameters, "isAsianhallintaIntegrationEnabled");
+    sinon.stub(parameters, "isUspaIntegrationEnabled");
+    sinon.stub(parameters, "isSuomiFiViestitIntegrationEnabled");
     sinon.stub(eventSqsClient, "zipLausuntoPyyntoAineisto");
     mockSaveProjektiToVelho(new VelhoStub());
   });
@@ -369,6 +369,63 @@ describe("emailHandler", () => {
         )?.email;
         expect(vastaanottajaLista2).to.include.all.members([projektiPaallikonEmail]);
       });
+    });
+  });
+
+  describe("createHyvaksymisesitysAllekirjoittajalleEmail", () => {
+    it("should create correct subject and text with muokkaaja name", () => {
+      const projekti = {
+        oid: "5",
+        velho: { nimi: "Testiprojekti 2" },
+        muokattavaHyvaksymisEsitys: { muokkaaja: "A000111", versio: 1 },
+        kayttoOikeudet: [
+          {
+            tyyppi: KayttajaTyyppi.PROJEKTIPAALLIKKO,
+            kayttajatunnus: "A123",
+            etunimi: "Pekka",
+            sukunimi: "Projari",
+            email: "pekka.projari@vayla.fi",
+            muokattavissa: false,
+          },
+          {
+            kayttajatunnus: "A000111",
+            etunimi: "Matti",
+            sukunimi: "Meikalainen",
+            email: "matti.meikalainen@vayla.fi",
+            muokattavissa: true,
+          },
+        ],
+      };
+      const emailOptions = createHyvaksymisesitysAllekirjoittajalleEmail(projekti as any);
+      expect(emailOptions.subject).to.eq(
+        "Valtion liikenneväylien suunnittelu: Hyväksymisesityksen aineistolinkin lähettäminen allekirjoittajalle Testiprojekti 2"
+      );
+      expect(emailOptions.text).to.include("Matti Meikalainen on lähettämässä hyväksymisesityksen Testiprojekti 2");
+      expect(emailOptions.text).to.include("https://localhost:3000/yllapito/projekti/5/hyvaksymisesitys");
+      expect(emailOptions.text).to.include(
+        "Sait tämän viestin, koska sinut on merkitty projektin projektipäälliköksi. Tämä on automaattinen sähköposti, johon ei voi vastata."
+      );
+      expect(emailOptions.to).to.eql(["pekka.projari@vayla.fi"]);
+    });
+
+    it("should use fallback name when muokkaaja is not found in kayttoOikeudet", () => {
+      const projekti = {
+        oid: "5",
+        velho: { nimi: "Testiprojekti 2" },
+        muokattavaHyvaksymisEsitys: { muokkaaja: "TUNTEMATON", versio: 1 },
+        kayttoOikeudet: [
+          {
+            tyyppi: KayttajaTyyppi.PROJEKTIPAALLIKKO,
+            kayttajatunnus: "A123",
+            etunimi: "Pekka",
+            sukunimi: "Projari",
+            email: "pekka.projari@vayla.fi",
+            muokattavissa: false,
+          },
+        ],
+      };
+      const emailOptions = createHyvaksymisesitysAllekirjoittajalleEmail(projekti as any);
+      expect(emailOptions.text).to.include("Esityksen laatija on lähettämässä");
     });
   });
 

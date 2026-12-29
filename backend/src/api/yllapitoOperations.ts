@@ -36,6 +36,7 @@ import {
   EsikatseleHyvaksymisEsityksenTiedostotQueryVariables,
   TallennaHyvaksymisesitysMutationVariables,
   TallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksiMutationVariables,
+  TallennaHyvaksymisEsitysJaLahetaAllekirjoittajalleMutationVariables,
   PalautaHyvaksymisEsitysMutationVariables,
   HyvaksyHyvaksymisEsitysMutationVariables,
   AvaaHyvaksymisEsityksenMuokkausMutationVariables,
@@ -89,6 +90,7 @@ import {
   suljeHyvaksymisEsityksenMuokkaus,
   tallennaHyvaksymisEsitys,
   tallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksi,
+  tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle,
   esikatseleHyvaksymisEsityksenTiedostot,
   esikatseleHyvaksyttavaHyvaksymisEsityksenTiedostot,
   haeHyvaksymisEsityksenTiedot,
@@ -137,6 +139,10 @@ export async function executeYllapitoOperation(event: AppSyncResolverEvent<unkno
     case apiConfig.tallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksi.name:
       return await tallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksi(
         (event.arguments as TallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksiMutationVariables).input
+      );
+    case apiConfig.tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle.name:
+      return await tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle(
+        (event.arguments as TallennaHyvaksymisEsitysJaLahetaAllekirjoittajalleMutationVariables).input
       );
     case apiConfig.palautaHyvaksymisEsitys.name:
       return await palautaHyvaksymisEsitys((event.arguments as PalautaHyvaksymisEsitysMutationVariables).input);

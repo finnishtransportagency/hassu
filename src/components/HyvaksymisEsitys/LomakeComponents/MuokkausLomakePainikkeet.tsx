@@ -106,6 +106,24 @@ export default function MuokkausLomakePainikkeet({ hyvaksymisesitys, aineistoKat
     [api, reloadProjekti, showSuccessMessage, withLoadingSpinner]
   );
 
+  const lahetaAllekirjoittajalle: SubmitHandler<HyvaksymisEsitysForm> = useCallback(
+    (formData) =>
+      withLoadingSpinner(
+        (async () => {
+          log.debug("tallenna tiedot ja lähetä allekirjoittajalle");
+          try {
+            const convertedFormData = adaptFormDataForAPI(formData);
+            await api.tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle(convertedFormData);
+            showSuccessMessage("Tallennus ja allekirjoittajalle lähettäminen onnistui");
+            reloadProjekti();
+          } catch (error) {
+            log.error("Virhe allekirjoittajalle lähetyksessä", error);
+          }
+        })()
+      ),
+    [api, reloadProjekti, showSuccessMessage, withLoadingSpinner]
+  );
+
   const allekirjoittajaVastaanottajat = watch("muokattavaHyvaksymisEsitys.allekirjoittajaVastaanottajat") ?? [];
 
   if (variant === "allekirjoittaja") {
@@ -136,7 +154,7 @@ export default function MuokkausLomakePainikkeet({ hyvaksymisesitys, aineistoKat
           onClose={() => setIsDialogOpen(false)}
           onConfirm={() => {
             setIsDialogOpen(false);
-            handleSubmit(lahetaHyvaksyttavaksi)();
+            handleSubmit(lahetaAllekirjoittajalle)();
           }}
           vastaanottajat={allekirjoittajaVastaanottajat}
         />

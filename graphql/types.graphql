@@ -505,6 +505,7 @@ type HyvaksymisEsitys {
   linkitetynProjektinAineisto: [AineistoNew!]
   maanomistajaluettelo: [LadattuTiedostoNew!]
   vastaanottajat: [SahkopostiVastaanottaja!]
+  allekirjoittajaVastaanottajat: [SahkopostiVastaanottaja!]
   tila: HyvaksymisTila
   palautusSyy: String
   aineistopaketti: String

@@ -308,6 +308,7 @@ input HyvaksymisEsitysInput {
   linkitetynProjektinAineisto: [AineistoInputNew!]
   maanomistajaluettelo: [LadattuTiedostoInputNew!]
   vastaanottajat: [SahkopostiVastaanottajaInput!]
+  allekirjoittajaVastaanottajat: [SahkopostiVastaanottajaInput!]
 }
 
 input EnnakkoNeuvotteluInput {

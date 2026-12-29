@@ -20,6 +20,7 @@ const getKunnallinenLadatutTiedostotSchema = () => Yup.array().of(getKunnallinen
 export type HyvaksymisEsitysValidationContext = {
   validationMode: ValidationModeState;
   testType: TestType;
+  submitVariant?: { current: "allekirjoittaja" | "traficom" | undefined };
 };
 
 // Scheman kentät on oletuksena non nullableja ja defined-tarkistus estää ettei kentän arvot voi olla määrittämättä (undefined)
@@ -72,12 +73,42 @@ export const hyvaksymisEsitysSchema = Yup.object().shape({
                 .defined("Sähköposti on annettava")
                 .when("$validationMode", {
                   is: isValidationModePublish,
-                  then: (schema) => schema.email("Virheellinen sähköpostiosoite").required("Sähköposti on pakollinen"),
+                  then: (schema) =>
+                    schema.when("$submitVariant", {
+                      is: (submitVariant: { current: string | undefined }) => submitVariant?.current === "traficom",
+                      then: (s) => s.email("Virheellinen sähköpostiosoite").required("Sähköposti on pakollinen"),
+                    }),
                 }),
             })
             .required()
         )
-        .min(1)
+        .when("$submitVariant", {
+          is: (submitVariant: { current: string | undefined }) => submitVariant?.current === "traficom",
+          then: (schema) => schema.min(1),
+        })
+        .defined(),
+      allekirjoittajaVastaanottajat: Yup.array()
+        .of(
+          Yup.object()
+            .shape({
+              sahkoposti: Yup.string()
+                .defined("Sähköposti on annettava")
+                .when("$validationMode", {
+                  is: isValidationModePublish,
+                  then: (schema) =>
+                    schema.when("$submitVariant", {
+                      is: (submitVariant: { current: string | undefined }) => submitVariant?.current === "allekirjoittaja",
+                      then: (s) => s.email("Virheellinen sähköpostiosoite").required("Sähköposti on pakollinen"),
+                    }),
+                }),
+            })
+            .required()
+        )
+        .when("$submitVariant", {
+          is: (submitVariant: { current: string | undefined }) => submitVariant?.current === "allekirjoittaja",
+          then: (schema) => schema.min(1),
+        })
+        .nullable()
         .defined(),
     })
     .when(

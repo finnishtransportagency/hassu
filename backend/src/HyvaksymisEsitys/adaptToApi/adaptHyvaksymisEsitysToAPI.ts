@@ -82,6 +82,7 @@ export function adaptHyvaksymisEsitysToAPI(
       path: joinPath(path, "maanomistajaluettelo"),
     }),
     vastaanottajat: adaptSahkopostiVastaanottajatToAPI(hyvaksymisEsitys.vastaanottajat),
+    allekirjoittajaVastaanottajat: adaptSahkopostiVastaanottajatToAPI(hyvaksymisEsitys.allekirjoittajaVastaanottajat),
     tila: muokattavaHyvaksymisEsitys?.tila ?? API.HyvaksymisTila.MUOKKAUS,
     hash: createHyvaksymisEsitysHash(oid, hyvaksymisEsitys.versio, salt),
     palautusSyy: muokattavaHyvaksymisEsitys?.palautusSyy,

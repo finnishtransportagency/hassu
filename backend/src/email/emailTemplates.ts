@@ -234,6 +234,22 @@ ${projektiPaallikkoSuffix}`,
   };
 }
 
+export function createHyvaksymisesitysAllekirjoittajalleEmail(
+  projekti: Pick<DBProjekti, "velho" | "muokattavaHyvaksymisEsitys" | "kayttoOikeudet" | "oid">
+): EmailOptions {
+  const muokkaaja = projekti.kayttoOikeudet.find((ko) => ko.kayttajatunnus == projekti.muokattavaHyvaksymisEsitys?.muokkaaja);
+  const muokkaajaNimi = muokkaaja ? `${muokkaaja.etunimi} ${muokkaaja.sukunimi}` : "Esityksen laatija";
+  return {
+    subject: `Valtion liikenneväylien suunnittelu: Hyväksymisesityksen aineistolinkin lähettäminen allekirjoittajalle ${projekti.velho?.nimi}`,
+    text: `On luotu uusi hyväksymisesitys, joka odottaa hyväksyntääsi. Saat tämän viestin, koska sinut on merkattu projektipäälliköksi. ${muokkaajaNimi} on lähettämässä hyväksymisesityksen ${projekti.velho?.nimi} aineiston pääsylinkin allekirjoittajalle. Voit hyväksyä linkin jakamisen hyväksymisesityksen aineistoon tai palauttaa korjattavaksi, jos havaitset puutteita tai virheen. Voit myös itse muokata hyväksymisesitystä ja hyväksyä sen tehtyjen muutosten jälkeen.
+
+Suunnitelman hyväksymisesitys löytyy oheisesta linkistä. https://${domain}/yllapito/projekti/${projekti.oid}/hyvaksymisesitys
+
+${projektiPaallikkoSuffix}`,
+    to: projektiPaallikkoJaVarahenkilotEmails(projekti.kayttoOikeudet),
+  };
+}
+
 export function createHyvaksymisesitysHyvaksyttyLaatijalleEmail(
   projekti: Pick<DBProjekti, "velho" | "oid" | "muokattavaHyvaksymisEsitys" | "kayttoOikeudet">
 ): EmailOptions {

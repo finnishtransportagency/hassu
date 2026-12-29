@@ -25,6 +25,7 @@ export function adaptHyvaksymisEsitysToSave(
     linkitetynProjektinAineisto,
     maanomistajaluettelo,
     vastaanottajat,
+    allekirjoittajaVastaanottajat,
     kiireellinen,
     ...rest
   } = hyvaksymisEsitysInput;
@@ -40,6 +41,7 @@ export function adaptHyvaksymisEsitysToSave(
     linkitetynProjektinAineisto: adaptAineistotToSave(dbHyvaksymisEsitys?.linkitetynProjektinAineisto, linkitetynProjektinAineisto),
     maanomistajaluettelo: adaptLadatutTiedostotToSave(dbHyvaksymisEsitys?.maanomistajaluettelo, maanomistajaluettelo),
     vastaanottajat: adaptVastaanottajatToSave(vastaanottajat),
+    allekirjoittajaVastaanottajat: adaptVastaanottajatToSave(allekirjoittajaVastaanottajat),
     tila: API.HyvaksymisTila.MUOKKAUS,
     ...rest,
     versio: 1,
