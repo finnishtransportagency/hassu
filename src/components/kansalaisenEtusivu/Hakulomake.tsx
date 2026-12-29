@@ -92,6 +92,7 @@ function Hakulomake({ hakutulostenMaara, kuntaOptions, maakuntaOptions, query }:
     register,
     formState: { errors },
     setValue,
+    reset,
     handleSubmit,
     control,
   } = useFormReturn;
@@ -113,6 +114,7 @@ function Hakulomake({ hakutulostenMaara, kuntaOptions, maakuntaOptions, query }:
   const nollaaHakuehdot: React.MouseEventHandler<HTMLButtonElement> = useCallback(
     (e) => {
       e.preventDefault();
+      reset({ vapaasanahaku: "", kunta: "", maakunta: "", vaylamuoto: "" });
       router.push(
         {
           pathname: router.pathname,
@@ -122,7 +124,7 @@ function Hakulomake({ hakutulostenMaara, kuntaOptions, maakuntaOptions, query }:
         { shallow: true }
       );
     },
-    [router]
+    [reset, router]
   );
 
   const haeSuunnitelmat = useCallback(
@@ -219,17 +221,14 @@ function Hakulomake({ hakutulostenMaara, kuntaOptions, maakuntaOptions, query }:
               </HassuGrid>
             )}
 
-            <Button
-              type="submit"
-              onClick={handleSubmit(haeSuunnitelmat)}
-              primary
-              style={{ marginRight: "auto", marginTop: "1em" }}
-              endIcon="search"
-              id="hae"
-              disabled={false}
-            >
-              {t("hae")}
-            </Button>
+            <div style={{ display: "flex", gap: "1em", marginTop: "1em" }}>
+              <Button type="submit" onClick={handleSubmit(haeSuunnitelmat)} primary endIcon="search" id="hae" disabled={false}>
+                {t("hae")}
+              </Button>
+              <Button onClick={nollaaHakuehdot} id="tyhjenna">
+                {t("tyhjennä")}
+              </Button>
+            </div>
           </form>
         </FormProvider>
       </SearchSection>
@@ -238,9 +237,6 @@ function Hakulomake({ hakutulostenMaara, kuntaOptions, maakuntaOptions, query }:
           <p id="hakutulosmaara" style={{ marginBottom: "0.5rem" }}>
             <Trans i18nKey="etusivu:loytyi-n-suunnitelmaa" values={{ lkm: hakutulostenMaara }} />
           </p>
-          <button id="nollaa_hakuehdot_button" onClick={nollaaHakuehdot}>
-            {t("nollaa-hakuehdot")}
-          </button>
         </HakutulosInfo>
       )}
     </div>

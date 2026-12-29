@@ -11,7 +11,7 @@
   "hakuvinkki": "Tips: testa 'rv' i stället för ordet 'riksväg', antingen tillsammans med vägens nummer eller separat. Läs mer i sökanvisningarna.",
   "hae": "Sök",
   "loytyi-n-suunnitelmaa": "Hittade {{lkm}} planer",
-  "nollaa-hakuehdot": "Nollställ sökvillkor",
+  "tyhjenna": "Rensa",
   "vaylamuodot": {
     "RATA": "Järnvägsplan",
     "TIE": "Vägplan",
