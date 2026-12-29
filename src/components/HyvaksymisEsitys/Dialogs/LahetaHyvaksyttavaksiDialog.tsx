@@ -13,16 +13,21 @@ type Props = {
 
 export default function LahetaHyvaksyttavaksiDialog({ open, onClose, onConfirm, vastaanottajat }: Props) {
   return (
-    <HassuDialog title="Hyväksymisesityksen lähettäminen hyväksyttäväksi" hideCloseButton open={open} onClose={onClose} maxWidth={"sm"}>
+    <HassuDialog
+      title="Lähetä aineistolinkki hyväksymisesityksen allekirjoittajalle"
+      hideCloseButton
+      open={open}
+      onClose={onClose}
+      maxWidth={"sm"}
+    >
       <form style={{ display: "contents" }}>
         <DialogContent>
           <p>
-            Olet lähettämässä hyväksymisesityksen aineistolinkin projektipäällikölle hyväksyttäväksi. Projektipäällikkö lähettää linkin
-            allekirjoittajalle hyväksyttyään sen.
+            Olet lähettämässä hyväksymisesityksen aineiston allekirjoittajalle (ratkaisija) tarkasteltavaksi linkkinä. Allekirjoittaja saa
+            linkin sähköpostitse osoitteeseen:
           </p>
           {vastaanottajat.length > 0 && (
             <>
-              <p>Allekirjoittajan sähköpostiosoite:</p>
               <ul className="vayla-dialog-list">
                 {vastaanottajat.map(({ sahkoposti }) => (
                   <li key={sahkoposti}>{sahkoposti}</li>
@@ -30,7 +35,10 @@ export default function LahetaHyvaksyttavaksiDialog({ open, onClose, onConfirm, 
               </ul>
             </>
           )}
-          <p>Lähettämisen jälkeen sivu siirtyy lukutilaan.</p>
+          <p>
+            Linkki lähetetään ensin projektipäällikölle hyväksyttäväksi. Hän voi hyväksyä lähettämisen tai palauttaa esityksen
+            muokattavaksi. Jos projektipäällikkö hyväksyy lähettämisen, linkki lähetetään allekirjoittajalle.
+          </p>
         </DialogContent>
         <DialogActions>
           <Button id="laheta_hyvaksyttavaksi_confirm" primary type="button" onClick={onConfirm}>
