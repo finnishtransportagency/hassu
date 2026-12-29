@@ -59,8 +59,14 @@ const config: Record<VastaanottajatVariant, { heading: string; text: ReactElemen
 export default function Vastaanottajat({ variant }: Readonly<Props>): ReactElement {
   const { control } = useFormContext<HyvaksymisEsitysForm & EnnakkoneuvotteluForm>();
   const isEnnakkoneuvottelu = variant === "ennakkoneuvottelu";
+  const isAllekirjoittaja = variant === "allekirjoittaja";
+  const fieldName = isEnnakkoneuvottelu
+    ? "ennakkoNeuvottelu.vastaanottajat"
+    : isAllekirjoittaja
+    ? "muokattavaHyvaksymisEsitys.allekirjoittajaVastaanottajat"
+    : "muokattavaHyvaksymisEsitys.vastaanottajat";
   const { fields, remove, append } = useFieldArray({
-    name: `${isEnnakkoneuvottelu ? "ennakkoNeuvottelu" : "muokattavaHyvaksymisEsitys"}.vastaanottajat`,
+    name: fieldName,
     control,
   });
 
@@ -81,7 +87,7 @@ export default function Vastaanottajat({ variant }: Readonly<Props>): ReactEleme
             fullWidth={isMobile}
             controllerProps={{
               control,
-              name: `${isEnnakkoneuvottelu ? "ennakkoNeuvottelu" : "muokattavaHyvaksymisEsitys"}.vastaanottajat.${index}.sahkoposti`,
+              name: `${fieldName}.${index}.sahkoposti`,
             }}
           />
           {!!index && (

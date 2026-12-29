@@ -1,6 +1,6 @@
 // Contains code generated or recommended by Amazon Q
 import { HyvaksymisEsityksenTiedot, HyvaksymisTila, ProjektiTyyppi, SuunnittelustaVastaavaViranomainen } from "@services/api";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { FormProvider, UseFormProps, useForm } from "react-hook-form";
 import { HyvaksymisEsitysForm, getDefaultValuesForForm } from "./hyvaksymisEsitysFormUtil";
 import Section from "@components/layout/Section2";
@@ -47,13 +47,14 @@ export default function HyvaksymisEsitysLomake({ hyvaksymisEsityksenTiedot }: Re
   const { data: nykyinenKayttaja } = useCurrentUser();
 
   const validationMode = useValidationMode();
+  const submitVariant = useRef<"allekirjoittaja" | "traficom" | undefined>(undefined);
 
   const formOptions: UseFormProps<HyvaksymisEsitysForm, HyvaksymisEsitysValidationContext> = {
     resolver: yupResolver(hyvaksymisEsitysSchema, { abortEarly: false, recursive: true }),
     defaultValues,
     mode: "onChange",
     reValidateMode: "onChange",
-    context: { validationMode, testType: TestType.FRONTEND },
+    context: { validationMode, testType: TestType.FRONTEND, submitVariant },
   };
 
   const useFormReturn = useForm<HyvaksymisEsitysForm, HyvaksymisEsitysValidationContext>(formOptions);
@@ -193,7 +194,12 @@ export default function HyvaksymisEsitysLomake({ hyvaksymisEsityksenTiedot }: Re
               </Section>
               <Section>
                 <Vastaanottajat variant="allekirjoittaja" />
-                <MuokkausLomakePainikkeet aineistoKategoriat={aineistoKategoriat} hyvaksymisesitys={hyvaksymisEsityksenTiedot} />
+                <MuokkausLomakePainikkeet
+                  aineistoKategoriat={aineistoKategoriat}
+                  hyvaksymisesitys={hyvaksymisEsityksenTiedot}
+                  variant="allekirjoittaja"
+                  submitVariant={submitVariant}
+                />
                 <Notification type={NotificationType.INFO_GRAY}>
                   Linkin lähettäminen allekirjoittajalle lukitsee sisällön lukutilaan, jolloin sisältöä pääsee muokkaamaan vain
                   projektipäällikön luvalla. Muokkaustila aktivoituu jälleen, kun allekirjoitettu hyväksymisesitys on ladattu{" "}
@@ -209,7 +215,12 @@ export default function HyvaksymisEsitysLomake({ hyvaksymisEsityksenTiedot }: Re
               <Section>
                 <Vastaanottajat variant="traficom" />
               </Section>
-              <MuokkausLomakePainikkeet aineistoKategoriat={aineistoKategoriat} hyvaksymisesitys={hyvaksymisEsityksenTiedot} />
+              <MuokkausLomakePainikkeet
+                aineistoKategoriat={aineistoKategoriat}
+                hyvaksymisesitys={hyvaksymisEsityksenTiedot}
+                variant="traficom"
+                submitVariant={submitVariant}
+              />
             </form>
           </FormProvider>
         )}

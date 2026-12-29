@@ -1,9 +1,10 @@
+// Contains code generated or recommended by Amazon Q
 import Button from "@components/button/Button";
 import Section from "@components/layout/Section2";
 import { Stack } from "@mui/system";
 import { SubmitHandler, useFormContext } from "react-hook-form";
 import { TallennaHyvaksymisEsitysInput, HyvaksymisEsityksenTiedot, AineistoInputNew } from "@services/api";
-import React, { useCallback } from "react";
+import React, { useCallback, useState } from "react";
 import { useHandleSubmitContext } from "src/hooks/useHandleSubmit";
 import useSnackbars from "src/hooks/useSnackbars";
 import log from "loglevel";
@@ -15,18 +16,22 @@ import { HyvaksymisEsitysForm, transformHyvaksymisEsitysFormToTallennaHyvaksymis
 import { AineistoKategoriat, kategorisoimattomatId } from "common/aineistoKategoriat";
 import { FormAineistoNew } from "@components/projekti/common/Aineistot/util";
 import { useCheckAineistoValmiit } from "src/hooks/useCheckAineistoValmiit";
+import LahetaHyvaksyttavaksiDialog from "../Dialogs/LahetaHyvaksyttavaksiDialog";
 
 type Props = {
   hyvaksymisesitys: HyvaksymisEsityksenTiedot;
   aineistoKategoriat: AineistoKategoriat;
+  variant?: "allekirjoittaja" | "traficom";
+  submitVariant: React.MutableRefObject<"allekirjoittaja" | "traficom" | undefined>;
 };
 
 const adaptFormDataForAPI: (formData: HyvaksymisEsitysForm) => TallennaHyvaksymisEsitysInput = (data) => {
   return transformHyvaksymisEsitysFormToTallennaHyvaksymisEsitysInput(data);
 };
 
-export default function MuokkausLomakePainikkeet({ hyvaksymisesitys, aineistoKategoriat }: Readonly<Props>) {
+export default function MuokkausLomakePainikkeet({ hyvaksymisesitys, aineistoKategoriat, variant, submitVariant }: Readonly<Props>) {
   const { showSuccessMessage } = useSnackbars();
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
   const {
     formState: { isDirty, isSubmitting },
     watch,
@@ -101,6 +106,44 @@ export default function MuokkausLomakePainikkeet({ hyvaksymisesitys, aineistoKat
     [api, reloadProjekti, showSuccessMessage, withLoadingSpinner]
   );
 
+  const allekirjoittajaVastaanottajat = watch("muokattavaHyvaksymisEsitys.allekirjoittajaVastaanottajat") ?? [];
+
+  if (variant === "allekirjoittaja") {
+    return (
+      <Section noDivider>
+        <Stack justifyContent={{ md: "flex-end" }} direction={{ xs: "column", md: "row" }}>
+          <Button
+            type="button"
+            disabled={lomakkeenAineistotEiKunnossa(
+              suunnitelma,
+              hyvaksymisesitys,
+              muuAineistoVelhosta,
+              linkitetynProjektinAineisto,
+              aineistoKategoriat
+            )}
+            id="send_link_to_allekirjoittaja"
+            primary
+            onClick={() => {
+              submitVariant.current = "allekirjoittaja";
+              handleSubmit(() => setIsDialogOpen(true))();
+            }}
+          >
+            Lähetä linkki allekirjoittajalle
+          </Button>
+        </Stack>
+        <LahetaHyvaksyttavaksiDialog
+          open={isDialogOpen}
+          onClose={() => setIsDialogOpen(false)}
+          onConfirm={() => {
+            setIsDialogOpen(false);
+            handleSubmit(lahetaHyvaksyttavaksi)();
+          }}
+          vastaanottajat={allekirjoittajaVastaanottajat}
+        />
+      </Section>
+    );
+  }
+
   return (
     <Section noDivider>
       <Stack justifyContent={{ md: "flex-end" }} direction={{ xs: "column", md: "row" }}>
@@ -123,9 +166,12 @@ export default function MuokkausLomakePainikkeet({ hyvaksymisesitys, aineistoKat
           )}
           id="save_and_send_for_acceptance"
           primary
-          onClick={handleSubmit(lahetaHyvaksyttavaksi)}
+          onClick={() => {
+            submitVariant.current = "traficom";
+            handleSubmit(lahetaHyvaksyttavaksi)();
+          }}
         >
-          Lähetä Hyväksyttäväksi
+          {variant === "traficom" ? "Lähetä Hyväksyttäväksi Traficomiin" : "Lähetä Hyväksyttäväksi"}
         </Button>
       </Stack>
     </Section>

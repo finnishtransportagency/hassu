@@ -1,0 +1,46 @@
+// Contains code generated or recommended by Amazon Q
+import HassuDialog from "@components/HassuDialog";
+import Button from "@components/button/Button";
+import { DialogActions, DialogContent } from "@mui/material";
+import React from "react";
+
+type Props = {
+  open: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+  vastaanottajat: { sahkoposti: string }[];
+};
+
+export default function LahetaHyvaksyttavaksiDialog({ open, onClose, onConfirm, vastaanottajat }: Props) {
+  return (
+    <HassuDialog title="Hyväksymisesityksen lähettäminen hyväksyttäväksi" hideCloseButton open={open} onClose={onClose} maxWidth={"sm"}>
+      <form style={{ display: "contents" }}>
+        <DialogContent>
+          <p>
+            Olet lähettämässä hyväksymisesityksen aineistolinkin projektipäällikölle hyväksyttäväksi. Projektipäällikkö lähettää linkin
+            allekirjoittajalle hyväksyttyään sen.
+          </p>
+          {vastaanottajat.length > 0 && (
+            <>
+              <p>Allekirjoittajan sähköpostiosoite:</p>
+              <ul className="vayla-dialog-list">
+                {vastaanottajat.map(({ sahkoposti }) => (
+                  <li key={sahkoposti}>{sahkoposti}</li>
+                ))}
+              </ul>
+            </>
+          )}
+          <p>Lähettämisen jälkeen sivu siirtyy lukutilaan.</p>
+        </DialogContent>
+        <DialogActions>
+          <Button id="laheta_hyvaksyttavaksi_confirm" primary type="button" onClick={onConfirm}>
+            Lähetä hyväksyttäväksi
+          </Button>
+          <Button type="button" onClick={onClose}>
+            Peruuta
+          </Button>
+        </DialogActions>
+      </form>
+    </HassuDialog>
+  );
+}
