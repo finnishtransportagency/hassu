@@ -189,10 +189,25 @@ export default function HyvaksymisEsitysLomake({ hyvaksymisEsityksenTiedot }: Re
                 <LinkitetynProjektinAineisto aineistoKategoriat={aineistoKategoriat} />
               </Section>
               <Section>
-                <Vastaanottajat />
+                <AineistonEsikatselu />
               </Section>
               <Section>
-                <AineistonEsikatselu />
+                <Vastaanottajat variant="allekirjoittaja" />
+                <MuokkausLomakePainikkeet aineistoKategoriat={aineistoKategoriat} hyvaksymisesitys={hyvaksymisEsityksenTiedot} />
+                <Notification type={NotificationType.INFO_GRAY}>
+                  Linkin lähettäminen allekirjoittajalle lukitsee sisällön lukutilaan, jolloin sisältöä pääsee muokkaamaan vain
+                  projektipäällikön luvalla. Muokkaustila aktivoituu jälleen, kun allekirjoitettu hyväksymisesitys on ladattu{" "}
+                  <ExtLink href="#hyvaksymisesitys-tiedosto" hideIcon target="_self">
+                    Hyväksymisesitys kohtaan
+                  </ExtLink>
+                  .
+                </Notification>
+                <Notification type={NotificationType.INFO_GRAY}>
+                  Hyväksymisesityksen allekirjoittaminen tapahtuu VLS:n ulkopuolella oman organisaatiosi ohjeiden mukaisesti.
+                </Notification>
+              </Section>
+              <Section>
+                <Vastaanottajat variant="traficom" />
               </Section>
               <MuokkausLomakePainikkeet aineistoKategoriat={aineistoKategoriat} hyvaksymisesitys={hyvaksymisEsityksenTiedot} />
             </form>

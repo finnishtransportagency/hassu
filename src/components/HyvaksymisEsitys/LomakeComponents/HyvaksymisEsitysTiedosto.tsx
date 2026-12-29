@@ -1,3 +1,4 @@
+// Contains code generated or recommended by Amazon Q
 import { ReactElement, useCallback, useRef } from "react";
 import { allowedFileTypesVirkamiehille } from "hassu-common/fileValidationSettings";
 import Button from "@components/button/Button";
@@ -40,7 +41,9 @@ export default function HyvaksymisEsitysTiedosto({
 
   return (
     <SectionContent>
-      <H4 variant="h3">Hyväksymisesitys</H4>
+      <H4 id="hyvaksymisesitys-tiedosto" variant="h3" sx={{ scrollMarginTop: "190px" }}>
+        Hyväksymisesitys
+      </H4>
       <p>
         {ennakkoneuvottelu
           ? "Tuo omalta koneelta hyväksymisesitys tai sen luonnos. Kohdan voi jättää tyhjäksi, jos esitystä ei ole vielä laadittu."
