@@ -1,3 +1,4 @@
+// Contains code generated or recommended by Amazon Q
 import { H2 } from "../Headings";
 import React from "react";
 import SearchSection from "@components/layout/SearchSection";
@@ -102,17 +103,21 @@ const HakulomakeMobile = ({
                       ))}
                   </HassuMuiSelect>
                 </HassuGrid>
-                <Button
-                  type="submit"
-                  onClick={useFormReturn.handleSubmit(haeSuunnitelmat)}
-                  primary
-                  style={{ marginRight: "auto", marginTop: "1em" }}
-                  endIcon="search"
-                  id="hae"
-                  disabled={false}
-                >
-                  {t("hae")}
-                </Button>
+                <div style={{ display: "flex", gap: "1em", marginTop: "1em" }}>
+                  <Button
+                    type="submit"
+                    onClick={useFormReturn.handleSubmit(haeSuunnitelmat)}
+                    primary
+                    endIcon="search"
+                    id="hae"
+                    disabled={false}
+                  >
+                    {t("hae")}
+                  </Button>
+                  <Button onClick={nollaaHakuehdot} id="tyhjenna">
+                    {t("tyhjennä")}
+                  </Button>
+                </div>
               </form>
             </FormProvider>
           </SearchSection>
@@ -123,9 +128,6 @@ const HakulomakeMobile = ({
           <p id="hakutulosmaara" style={{ marginBottom: "0.5rem" }}>
             <Trans i18nKey="etusivu:loytyi-n-suunnitelmaa" values={{ lkm: hakutulostenMaara }} />
           </p>
-          <button id="nollaa_hakuehdot_button" onClick={nollaaHakuehdot}>
-            {t("nollaa-hakuehdot")}
-          </button>
         </HakutulosInfo>
       )}
     </div>
