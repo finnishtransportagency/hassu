@@ -6,6 +6,7 @@ import { UserFixture } from "../fixture/userFixture";
 import { userService } from "../../src/user";
 import projektiDatabase from "../../src/HyvaksymisEsitys/dynamoKutsut";
 import * as persistFileModule from "../../src/HyvaksymisEsitys/s3Calls/persistFile";
+import * as deleteFilesModule from "../../src/HyvaksymisEsitys/s3Calls/deleteFiles";
 import * as validateVaiheOnAktiivinen from "../../src/HyvaksymisEsitys/validateVaiheOnAktiivinen";
 import lataaAllekirjoitettuHyvaksymisEsitys from "../../src/HyvaksymisEsitys/actions/lataaAllekirjoitettuHyvaksymisEsitys";
 
@@ -23,6 +24,7 @@ const baseProjekti = {
   ],
   muokattavaHyvaksymisEsitys: {
     tila: API.HyvaksymisTila.HYVAKSYTTY,
+    lahetyskohde: API.HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA,
     hyvaksymisEsitys: [{ uuid: "old-file", nimi: "hyvaksymisesitys.pdf" }],
   },
   julkaistuHyvaksymisEsitys: {
@@ -42,7 +44,7 @@ describe("lataaAllekirjoitettuHyvaksymisEsitys", () => {
     sinon.restore();
   });
 
-  it("saves the signed file and opens editing", async () => {
+  it("saves the signed file without opening editing", async () => {
     sinon.stub(projektiDatabase, "loadProjektiByOid").resolves(baseProjekti as any);
     const saveStub = sinon.stub(projektiDatabase, "tallennaMuokattavaHyvaksymisEsitys").resolves(VERSIO + 1);
     const persistStub = sinon.stub(persistFileModule, "persistFile").resolves();
@@ -61,8 +63,8 @@ describe("lataaAllekirjoitettuHyvaksymisEsitys", () => {
 
     expect(persistStub.calledOnce).to.equal(true);
     const saved = saveStub.firstCall.args[0].muokattavaHyvaksymisEsitys;
-    expect(saved.tila).to.equal(API.HyvaksymisTila.MUOKKAUS);
-    expect(saved.lahetyskohde).to.equal(null);
+    expect(saved.tila).to.equal(API.HyvaksymisTila.HYVAKSYTTY);
+    expect(saved.lahetyskohde).to.equal(API.HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA);
     expect(saved.hyvaksymisEsitys?.map(({ uuid }) => uuid)).to.deep.equal(["old-file", "signed-file"]);
   });
 
@@ -81,16 +83,15 @@ describe("lataaAllekirjoitettuHyvaksymisEsitys", () => {
     ).to.be.rejectedWith(IllegalArgumentError);
   });
 
-  it("requires a newly uploaded file", async () => {
+  it("saves removal of an existing file without opening editing", async () => {
     sinon.stub(projektiDatabase, "loadProjektiByOid").resolves(baseProjekti as any);
+    const saveStub = sinon.stub(projektiDatabase, "tallennaMuokattavaHyvaksymisEsitys").resolves(VERSIO + 1);
+    const deleteStub = sinon.stub(deleteFilesModule, "deleteFilesUnderSpecifiedVaihe").resolves();
     sinon.stub(validateVaiheOnAktiivinen, "validateVaiheOnAktiivinen").resolves();
 
-    await expect(
-      lataaAllekirjoitettuHyvaksymisEsitys({
-        oid: OID,
-        versio: VERSIO,
-        hyvaksymisEsitys: [{ uuid: "old-file", nimi: "hyvaksymisesitys.pdf" }],
-      })
-    ).to.be.rejectedWith(IllegalArgumentError, "Allekirjoitetun hyväksymisesityksen lataaminen edellyttää uuden tiedoston lisäämistä.");
+    await lataaAllekirjoitettuHyvaksymisEsitys({ oid: OID, versio: VERSIO, hyvaksymisEsitys: [] });
+    expect(deleteStub.calledOnce).to.equal(true);
+    expect(saveStub.firstCall.args[0].muokattavaHyvaksymisEsitys).to.include({ tila: API.HyvaksymisTila.HYVAKSYTTY });
+    expect(saveStub.firstCall.args[0].muokattavaHyvaksymisEsitys.hyvaksymisEsitys).to.deep.equal([]);
   });
 });

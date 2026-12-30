@@ -27,18 +27,9 @@ export default async function lataaAllekirjoitettuHyvaksymisEsitys(input: API.La
   ) {
     throw new IllegalArgumentError("Allekirjoitetun hyväksymisesityksen voi ladata vasta allekirjoittajalle lähettämisen jälkeen.");
   }
-  if (!hyvaksymisEsitys.length) {
-    throw new IllegalArgumentError("Allekirjoitettu hyväksymisesitys on ladattava ennen muokkaustilan avaamista.");
-  }
-
   await validateVaiheOnAktiivinen(projektiInDB);
 
   const oldMuokattavaHyvaksymisEsitys = projektiInDB.muokattavaHyvaksymisEsitys;
-  const oldFileUuids = new Set(oldMuokattavaHyvaksymisEsitys?.hyvaksymisEsitys?.map((tiedosto) => tiedosto.uuid));
-  if (!hyvaksymisEsitys.some((tiedosto) => !oldFileUuids.has(tiedosto.uuid))) {
-    throw new IllegalArgumentError("Allekirjoitetun hyväksymisesityksen lataaminen edellyttää uuden tiedoston lisäämistä.");
-  }
-
   const uudetHyvaksymisEsitysTiedostot = adaptLadatutTiedostotToSave(oldMuokattavaHyvaksymisEsitys?.hyvaksymisEsitys, hyvaksymisEsitys);
   const paivitetytTiedostot: API.HyvaksymisEsitysInput = { hyvaksymisEsitys };
   const paivitettyMuokattavaHyvaksymisEsitys = {
@@ -58,12 +49,9 @@ export default async function lataaAllekirjoitettuHyvaksymisEsitys(input: API.La
   const muokattavaHyvaksymisEsitys = {
     ...oldMuokattavaHyvaksymisEsitys,
     hyvaksymisEsitys: uudetHyvaksymisEsitysTiedostot,
-    tila: API.HyvaksymisTila.MUOKKAUS,
-    lahetyskohde: null,
-    palautusSyy: null,
   };
   assertIsDefined(kayttaja.uid, "Nykyisellä käyttäjällä on oltava uid");
-  auditLog.info("Lataa allekirjoitettu hyväksymisesitys ja avaa muokkaustila", { oid, versio });
+  auditLog.info("Tallenna allekirjoitetun hyväksymisesityksen tiedostot", { oid, versio });
   await projektiDatabase.tallennaMuokattavaHyvaksymisEsitys({
     oid,
     versio,

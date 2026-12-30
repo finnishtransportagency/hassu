@@ -1,9 +1,10 @@
 import * as API from "hassu-common/graphql/apiModel";
-import { IllegalArgumentError } from "hassu-common/error";
+import { IllegalArgumentError, SimultaneousUpdateError } from "hassu-common/error";
 import { requirePermissionLuku, requirePermissionMuokkaa } from "../../user";
 import projektiDatabase, { HyvaksymisEsityksenTiedot } from "../dynamoKutsut";
 import { validateVaiheOnAktiivinen } from "../validateVaiheOnAktiivinen";
 import { assertIsDefined } from "../../util/assertions";
+import { luoTiedostojenPalautuspiste, poistaTiedostojenPalautuspiste } from "../tiedostojenPalautuspiste";
 
 /**
  * Asettaa muokattavan hyväksymisesityksen muokkaus-tilaan
@@ -19,12 +20,24 @@ export default async function avaaHyvaksymisEsityksenMuokkaus(input: API.TilaMuu
   const projektiInDB = await projektiDatabase.loadProjektiByOid(oid);
   assertIsDefined(projektiInDB);
   await validate(projektiInDB);
-  // Aseta muokattavan hyväksymisesityksen tila
-  await projektiDatabase.muutaMuokattavanHyvaksymisEsityksenTilaa({
-    oid,
-    versio,
-    uusiTila: API.HyvaksymisTila.MUOKKAUS,
-  });
+  if (versio !== projektiInDB.versio) {
+    throw new SimultaneousUpdateError("Projektia on päivitetty tietokannassa. Lataa projekti uudelleen.");
+  }
+  const palautuspiste =
+    projektiInDB.julkaistuHyvaksymisEsitys?.lahetyskohde === API.HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA
+      ? await luoTiedostojenPalautuspiste(oid, projektiInDB.muokattavaHyvaksymisEsitys?.hyvaksymisEsitys ?? [])
+      : undefined;
+  try {
+    await projektiDatabase.muutaMuokattavanHyvaksymisEsityksenTilaa({
+      oid,
+      versio,
+      uusiTila: API.HyvaksymisTila.MUOKKAUS,
+      palautuspiste,
+    });
+  } catch (error) {
+    await poistaTiedostojenPalautuspiste(oid, palautuspiste);
+    throw error;
+  }
   return oid;
 }
 

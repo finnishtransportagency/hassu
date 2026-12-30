@@ -8,6 +8,7 @@ import { createTheme, ThemeProvider } from "@mui/material";
 const mockSend = jest.fn().mockResolvedValue("test-oid");
 const mockShowSuccess = jest.fn();
 const mockReload = jest.fn();
+const mockSulje = jest.fn().mockResolvedValue("test-oid");
 let mockTiedostot: { uuid: string; nimi: string }[] = [];
 
 jest.mock("react-hook-form", () => ({
@@ -30,7 +31,7 @@ jest.mock("src/hooks/useHandleSubmit", () => ({
 }));
 jest.mock("src/hooks/useApi", () => ({
   __esModule: true,
-  default: () => ({ tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle: mockSend }),
+  default: () => ({ tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle: mockSend, suljeHyvaksymisEsityksenMuokkaus: mockSulje }),
 }));
 jest.mock("src/hooks/useSnackbars", () => ({
   __esModule: true,
@@ -70,6 +71,30 @@ describe("Hyväksymisesityksen lähetyspyynnöt", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockTiedostot = [];
+  });
+
+  it("kertoo muokkauksen sulkemisen vaikutuksista ja pyytää vahvistuksen", async () => {
+    const confirm = jest.spyOn(window, "confirm").mockReturnValue(false);
+    render(
+      <ThemeProvider theme={createTheme()}>
+        <MuokkausLomakePainikkeet
+          hyvaksymisesitys={{
+            ...tiedot,
+            julkaistunLahetyskohde: HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA,
+            hyvaksymisEsitys: { __typename: "HyvaksymisEsitys", hash: "test-hash", hyvaksymisPaiva: "2026-01-01" },
+          }}
+          aineistoKategoriat={getAineistoKategoriat({ projektiTyyppi: undefined })}
+          submitVariant={{ current: undefined }}
+        />
+      </ThemeProvider>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Sulje muokkaus" }));
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Hyväksymisesityksen tiedostot palautetaan muokkauksen aloitushetkeen"));
+    expect(mockSulje).not.toHaveBeenCalled();
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "Sulje muokkaus" }));
+    await waitFor(() => expect(mockSulje).toHaveBeenCalledWith({ oid: "test-oid", versio: 1 }));
+    confirm.mockRestore();
   });
 
   describe("Traficom-lähetyspyyntö", () => {

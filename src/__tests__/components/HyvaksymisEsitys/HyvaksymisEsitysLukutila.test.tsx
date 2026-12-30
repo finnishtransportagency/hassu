@@ -1,31 +1,56 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useFormContext as mockUseFormContext } from "react-hook-form";
 import { createTheme, ThemeProvider } from "@mui/material";
 import { HyvaksymisEsityksenLahetyskohde, HyvaksymisEsityksenTiedot, HyvaksymisTila } from "@services/api";
 import HyvaksymisEsitysLukutila from "@components/HyvaksymisEsitys/HyvaksymisEsitysLukutila";
 
 const mockUseKayttoOikeudet = jest.fn();
+const mockLataa = jest.fn();
+const mockReload = jest.fn();
+const mockSuccess = jest.fn();
+const mockError = jest.fn();
+const mockApi = { lataaAllekirjoitettuHyvaksymisEsitys: mockLataa };
 
 jest.mock("src/hooks/useKayttoOikeudet", () => ({ __esModule: true, default: () => mockUseKayttoOikeudet() }));
-jest.mock("src/hooks/useApi", () => ({ __esModule: true, default: () => ({}) }));
-jest.mock("src/hooks/useHyvaksymisEsitys", () => ({ __esModule: true, default: () => ({ mutate: jest.fn() }) }));
+jest.mock("src/hooks/useApi", () => ({ __esModule: true, default: () => mockApi }));
+jest.mock("src/hooks/useHyvaksymisEsitys", () => ({ __esModule: true, default: () => ({ mutate: mockReload }) }));
 jest.mock("src/hooks/useSpinnerAndSuccessMessage", () => ({ __esModule: true, default: () => jest.fn() }));
 jest.mock("src/hooks/useLoadingSpinner", () => ({ __esModule: true, default: () => ({ withLoadingSpinner: (p: Promise<unknown>) => p }) }));
 jest.mock("src/hooks/useSnackbars", () => ({
   __esModule: true,
-  default: () => ({ showSuccessMessage: jest.fn(), showErrorMessage: jest.fn() }),
+  default: () => ({ showSuccessMessage: mockSuccess, showErrorMessage: mockError }),
 }));
 jest.mock("next-translate/useTranslation", () => ({ __esModule: true, default: () => ({ t: (key: string) => key }) }));
 jest.mock("@components/projekti/ProjektiPageLayout", () => ({
   __esModule: true,
-  default: ({ children }: { children: React.ReactNode }) => <main>{children}</main>,
-}));
-jest.mock("@components/HyvaksymisEsitys/hyvaksymisEsitysFormUtil", () => ({
-  getDefaultValuesForForm: () => ({ muokattavaHyvaksymisEsitys: { hyvaksymisEsitys: [] } }),
+  default: ({ children, contentAsideTitle }: { children: React.ReactNode; contentAsideTitle: React.ReactNode }) => (
+    <main>
+      {contentAsideTitle}
+      {children}
+    </main>
+  ),
 }));
 jest.mock("@components/HyvaksymisEsitys/LomakeComponents/HyvaksymisEsitysTiedosto", () => ({
   __esModule: true,
-  default: () => <div>Allekirjoitetun esityksen lataus</div>,
+  default: () => {
+    const { watch, setValue } = mockUseFormContext();
+    const files = watch("muokattavaHyvaksymisEsitys.hyvaksymisEsitys");
+    return (
+      <div>
+        Allekirjoitetun esityksen lataus
+        <span>{files.map(({ nimi }: { nimi: string }) => nimi).join(", ")}</span>
+        <button
+          onClick={() =>
+            setValue("muokattavaHyvaksymisEsitys.hyvaksymisEsitys", [...files, { uuid: "new", nimi: "uusi.pdf", tiedosto: "upload" }])
+          }
+        >
+          Lisää tiedosto
+        </button>
+        <button onClick={() => setValue("muokattavaHyvaksymisEsitys.hyvaksymisEsitys", [])}>Poista tiedostot</button>
+      </div>
+    );
+  },
 }));
 jest.mock("@components/HyvaksymisEsitys/LomakeComponents/AsianhallintaStatusNotification", () => ({
   __esModule: true,
@@ -76,6 +101,91 @@ function renderLukutila(data: HyvaksymisEsityksenTiedot) {
 describe("Lukutilan hyväksyntäpainikkeet", () => {
   beforeEach(() => {
     mockUseKayttoOikeudet.mockReturnValue({ data: { onProjektipaallikkoTaiVarahenkilo: true } });
+  });
+
+  describe("Allekirjoitetun esityksen tiedostot lukutilassa", () => {
+    const hyvaksytty = {
+      ...tiedot,
+      muokkauksenVoiAvata: true,
+      hyvaksymisEsitys: {
+        ...tiedot.hyvaksymisEsitys!,
+        tila: HyvaksymisTila.HYVAKSYTTY,
+        lisatiedot: "Vain luku",
+        hyvaksymisEsitys: [{ __typename: "LadattuTiedostoNew" as const, uuid: "old", nimi: "vanha.pdf" }],
+      },
+    };
+
+    beforeEach(() => {
+      jest.clearAllMocks();
+      mockUseKayttoOikeudet.mockReturnValue({ data: { omaaMuokkausOikeuden: true } });
+      mockLataa.mockResolvedValue("test-oid");
+      mockReload.mockResolvedValue(undefined);
+    });
+
+    it("tallentaa lisätyn tiedoston ja jättää muut tiedot lukutilaan", async () => {
+      renderLukutila(hyvaksytty);
+      fireEvent.click(screen.getByRole("button", { name: "Lisää tiedosto" }));
+      await waitFor(() => expect(mockLataa).toHaveBeenCalledTimes(1));
+      expect(mockLataa).toHaveBeenCalledWith({
+        oid: "test-oid",
+        versio: 1,
+        hyvaksymisEsitys: [
+          { uuid: "old", nimi: "vanha.pdf", tiedosto: undefined },
+          { uuid: "new", nimi: "uusi.pdf", tiedosto: "upload" },
+        ],
+      });
+      await waitFor(() => expect(mockReload).toHaveBeenCalledTimes(1));
+      expect(screen.getByText("Vain luku")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Muokkaa" })).toBeInTheDocument();
+    });
+
+    it("tallentaa myös tiedoston poistamisen", async () => {
+      renderLukutila(hyvaksytty);
+      fireEvent.click(screen.getByRole("button", { name: "Poista tiedostot" }));
+      await waitFor(() => expect(mockLataa).toHaveBeenCalledWith({ oid: "test-oid", versio: 1, hyvaksymisEsitys: [] }));
+    });
+
+    it("käyttää seuraavassa muutoksessa päivitettyä versiota ja tiedostolistaa", async () => {
+      const { rerender } = renderLukutila(hyvaksytty);
+      fireEvent.click(screen.getByRole("button", { name: "Lisää tiedosto" }));
+      await waitFor(() => expect(mockReload).toHaveBeenCalledTimes(1));
+      rerender(
+        <ThemeProvider theme={createTheme()}>
+          <HyvaksymisEsitysLukutila
+            hyvaksymisEsityksenTiedot={{
+              ...hyvaksytty,
+              versio: 2,
+              hyvaksymisEsitys: {
+                ...hyvaksytty.hyvaksymisEsitys,
+                hyvaksymisEsitys: [
+                  ...hyvaksytty.hyvaksymisEsitys.hyvaksymisEsitys,
+                  { __typename: "LadattuTiedostoNew", uuid: "new", nimi: "uusi.pdf" },
+                ],
+              },
+            }}
+          />
+        </ThemeProvider>
+      );
+      expect(screen.getByText("vanha.pdf, uusi.pdf")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Poista tiedostot" }));
+      await waitFor(() => expect(mockLataa).toHaveBeenLastCalledWith({ oid: "test-oid", versio: 2, hyvaksymisEsitys: [] }));
+      expect(mockLataa).toHaveBeenCalledTimes(2);
+    });
+
+    it("palauttaa tiedostolistan ja ilmoittaa epäonnistumisesta", async () => {
+      mockLataa.mockRejectedValue(new Error("test"));
+      renderLukutila(hyvaksytty);
+      fireEvent.click(screen.getByRole("button", { name: "Poista tiedostot" }));
+      await waitFor(() => expect(mockError).toHaveBeenCalled());
+      expect(screen.getByText("vanha.pdf")).toBeInTheDocument();
+      expect(mockLataa).toHaveBeenCalledTimes(1);
+    });
+
+    it("ei näytä tiedostojen muokkausta ilman muokkausoikeutta", () => {
+      mockUseKayttoOikeudet.mockReturnValue({ data: { omaaMuokkausOikeuden: false } });
+      renderLukutila(hyvaksytty);
+      expect(screen.queryByText("Allekirjoitetun esityksen lataus")).not.toBeInTheDocument();
+    });
   });
 
   it("näyttää molemmat painikeparit ja sallii vain odottavan allekirjoittajapyynnön käsittelyn", () => {

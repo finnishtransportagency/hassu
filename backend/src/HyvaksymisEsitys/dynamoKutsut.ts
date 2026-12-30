@@ -4,6 +4,7 @@ import {
   DBEnnakkoNeuvottelu,
   DBEnnakkoNeuvotteluJulkaisu,
   DBProjekti,
+  HyvaksymisEsityksenTiedostojenPalautuspiste,
   JulkaistuHyvaksymisEsitys,
   MuokattavaHyvaksymisEsitys,
   SahkopostiVastaanottaja,
@@ -27,6 +28,7 @@ export type HyvaksymisEsityksenTiedot = Pick<
   | "kayttoOikeudet"
   | "muokattavaHyvaksymisEsitys"
   | "julkaistuHyvaksymisEsitys"
+  | "hyvaksymisEsityksenTiedostojenPalautuspiste"
   | "hyvaksymisPaatosVaihe"
   | "aineistoHandledAt"
   | "velho"
@@ -88,7 +90,7 @@ class HyvaksymisEsityksenDynamoKutsut extends ProjektiDatabase {
       Key: { oid },
       ConsistentRead: true,
       ProjectionExpression:
-        "oid, versio, salt, kayttoOikeudet, muokattavaHyvaksymisEsitys, julkaistuHyvaksymisEsitys, hyvaksymisPaatosVaihe, aineistoHandledAt, velho, asianhallinta, hyvEsAineistoPaketti, euRahoitus",
+        "oid, versio, salt, kayttoOikeudet, muokattavaHyvaksymisEsitys, julkaistuHyvaksymisEsitys, hyvaksymisEsityksenTiedostojenPalautuspiste, hyvaksymisPaatosVaihe, aineistoHandledAt, velho, asianhallinta, hyvEsAineistoPaketti, euRahoitus",
     });
 
     try {
@@ -171,7 +173,7 @@ class HyvaksymisEsityksenDynamoKutsut extends ProjektiDatabase {
         "#julkaistuHyvaksymisEsitys = :julkaistuHyvaksymisEsitys, " +
         "#muokattavaHyvaksymisEsitys.#tila = :hyvaksytty, " +
         "#muokattavaHyvaksymisEsitys.#palautusSyy = :palautusSyy, " +
-        "#paivitetty = :paivitetty",
+        "#paivitetty = :paivitetty REMOVE #palautuspiste",
       ExpressionAttributeNames: {
         "#versio": "versio",
         "#julkaistuHyvaksymisEsitys": "julkaistuHyvaksymisEsitys",
@@ -179,6 +181,7 @@ class HyvaksymisEsityksenDynamoKutsut extends ProjektiDatabase {
         "#tila": "tila",
         "#paivitetty": "paivitetty",
         "#palautusSyy": "palautusSyy",
+        "#palautuspiste": "hyvaksymisEsityksenTiedostojenPalautuspiste",
       },
       ExpressionAttributeValues: {
         ":versio": nextVersion,
@@ -231,26 +234,38 @@ class HyvaksymisEsityksenDynamoKutsut extends ProjektiDatabase {
     await HyvaksymisEsityksenDynamoKutsut.sendUpdateCommandToDynamoDB(params);
   }
 
-  async muutaMuokattavanHyvaksymisEsityksenTilaa(input: { oid: string; versio: number; uusiTila: API.HyvaksymisTila }): Promise<number> {
-    const { oid, versio, uusiTila } = input;
+  async muutaMuokattavanHyvaksymisEsityksenTilaa(input: {
+    oid: string;
+    versio: number;
+    uusiTila: API.HyvaksymisTila;
+    palautuspiste?: HyvaksymisEsityksenTiedostojenPalautuspiste;
+  }): Promise<number> {
+    const { oid, versio, uusiTila, palautuspiste } = input;
     const nextVersion = versio + 1;
     const params = new UpdateCommand({
       TableName: config.projektiTableName,
       Key: {
         oid,
       },
-      UpdateExpression: "SET " + "#versio = :versio, " + "#muokattavaHyvaksymisEsitys.#tila = :uusiTila, " + "#paivitetty = :paivitetty",
+      UpdateExpression:
+        "SET " +
+        "#versio = :versio, " +
+        "#muokattavaHyvaksymisEsitys.#tila = :uusiTila, " +
+        "#paivitetty = :paivitetty" +
+        (palautuspiste ? ", #palautuspiste = :palautuspiste" : ""),
       ExpressionAttributeNames: {
         "#versio": "versio",
         "#muokattavaHyvaksymisEsitys": "muokattavaHyvaksymisEsitys",
         "#tila": "tila",
         "#paivitetty": "paivitetty",
+        ...(palautuspiste ? { "#palautuspiste": "hyvaksymisEsityksenTiedostojenPalautuspiste" } : {}),
       },
       ExpressionAttributeValues: {
         ":versio": nextVersion,
         ":uusiTila": uusiTila,
         ":paivitetty": nyt().format(FULL_DATE_TIME_FORMAT_WITH_TZ),
         ":versioFromInput": versio,
+        ...(palautuspiste ? { ":palautuspiste": palautuspiste } : {}),
       },
       ConditionExpression: "(attribute_not_exists(#versio) OR #versio = :versioFromInput)",
     });
@@ -302,8 +317,9 @@ class HyvaksymisEsityksenDynamoKutsut extends ProjektiDatabase {
     versio: number;
     muokattavaHyvaksymisEsitys: MuokattavaHyvaksymisEsitys;
     muokkaaja: string;
+    poistaPalautuspiste?: boolean;
   }): Promise<number> {
-    const { oid, versio, muokattavaHyvaksymisEsitys, muokkaaja } = input;
+    const { oid, versio, muokattavaHyvaksymisEsitys, muokkaaja, poistaPalautuspiste } = input;
     const nextVersion = versio + 1;
     const params = new UpdateCommand({
       TableName: config.projektiTableName,
@@ -311,11 +327,16 @@ class HyvaksymisEsityksenDynamoKutsut extends ProjektiDatabase {
         oid,
       },
       UpdateExpression:
-        "SET " + "#versio = :versio, " + "#muokattavaHyvaksymisEsitys = :muokattavaHyvaksymisEsitys, " + "#paivitetty = :paivitetty",
+        "SET " +
+        "#versio = :versio, " +
+        "#muokattavaHyvaksymisEsitys = :muokattavaHyvaksymisEsitys, " +
+        "#paivitetty = :paivitetty" +
+        (poistaPalautuspiste ? " REMOVE #palautuspiste" : ""),
       ExpressionAttributeNames: {
         "#versio": "versio",
         "#muokattavaHyvaksymisEsitys": "muokattavaHyvaksymisEsitys",
         "#paivitetty": "paivitetty",
+        ...(poistaPalautuspiste ? { "#palautuspiste": "hyvaksymisEsityksenTiedostojenPalautuspiste" } : {}),
       },
       ExpressionAttributeValues: {
         ":versio": nextVersion,

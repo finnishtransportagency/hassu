@@ -78,19 +78,31 @@ export default function MuokkausLomakePainikkeet({ hyvaksymisesitys, aineistoKat
     () =>
       withLoadingSpinner(
         (async () => {
-          if (
-            !isDirty ||
-            window.confirm(
-              "Olet tehnyt sivulle muutoksia, joita ei ole tallennettu. Tehdyt muutokset menetetään, jos suljet muokkauksen. \n\nHaluatko poistua tallentamatta?"
-            )
-          ) {
+          const vahvistettu = onAllekirjoittajanPaivitys
+            ? window.confirm(
+                "Muokkauksen sulkeminen palauttaa muut tiedot allekirjoittajalle lähetettyyn versioon. Myös muokkauksessa tallennetut muutokset menetetään. Hyväksymisesityksen tiedostot palautetaan muokkauksen aloitushetkeen, jos palautuspiste on käytettävissä; muuten säilytetään viimeksi tallennetut tiedostot.\n\nHaluatko sulkea muokkauksen?"
+              )
+            : !isDirty ||
+              window.confirm(
+                "Olet tehnyt sivulle muutoksia, joita ei ole tallennettu. Tehdyt muutokset menetetään, jos suljet muokkauksen. \n\nHaluatko poistua tallentamatta?"
+              );
+          if (vahvistettu) {
             await api.suljeHyvaksymisEsityksenMuokkaus({ oid: hyvaksymisesitys.oid, versio: hyvaksymisesitys.versio });
             await reloadProjekti();
             showSuccessMessage("Muokkauksen sulkeminen onnistui");
           }
         })()
       ),
-    [api, hyvaksymisesitys.oid, hyvaksymisesitys.versio, isDirty, reloadProjekti, showSuccessMessage, withLoadingSpinner]
+    [
+      api,
+      hyvaksymisesitys.oid,
+      hyvaksymisesitys.versio,
+      isDirty,
+      onAllekirjoittajanPaivitys,
+      reloadProjekti,
+      showSuccessMessage,
+      withLoadingSpinner,
+    ]
   );
 
   const lahetaHyvaksyttavaksi: SubmitHandler<HyvaksymisEsitysForm> = useCallback(

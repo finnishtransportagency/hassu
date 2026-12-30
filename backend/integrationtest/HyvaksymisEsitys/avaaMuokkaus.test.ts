@@ -120,7 +120,34 @@ describe("Hyväksymisesityksen avaaHyvaksymisEsityksenMuokkaus", () => {
         tila: API.HyvaksymisTila.MUOKKAUS,
       },
     });
+
     expect(projektiAfter?.paivitetty).to.exist;
+  });
+
+  it("ei avaa muokkausta, jos tiedostojen palautuspistettä ei saada luotua", async () => {
+    userFixture.loginAs(muokkaaja);
+    await insertProjektiToDB({
+      ...getProjektiBase(),
+      muokattavaHyvaksymisEsitys: {
+        ...TEST_HYVAKSYMISESITYS,
+        tila: API.HyvaksymisTila.HYVAKSYTTY,
+        hyvaksymisEsitys: [
+          ...(TEST_HYVAKSYMISESITYS.hyvaksymisEsitys ?? []),
+          { uuid: "puuttuva", nimi: "puuttuva.pdf", lisatty: "2026-01-01" },
+        ],
+      },
+      julkaistuHyvaksymisEsitys: {
+        ...TEST_HYVAKSYMISESITYS,
+        poistumisPaiva: "2033-01-01",
+        lahetyskohde: API.HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA,
+      },
+    });
+    await expect(avaaHyvaksymisEsityksenMuokkaus({ oid, versio: 2 })).to.be.rejected;
+    const projekti = await getProjektiFromDB(oid);
+    expect(projekti?.versio).to.equal(2);
+    expect(projekti?.muokattavaHyvaksymisEsitys?.tila).to.equal(API.HyvaksymisTila.HYVAKSYTTY);
+    expect(projekti?.hyvaksymisEsityksenTiedostojenPalautuspiste).to.be.undefined;
+    expect(await getYllapitoFilesUnderPath(`yllapito/tiedostot/projekti/${oid}/hyvaksymisesityksen_palautuspisteet/`)).to.be.empty;
   });
 
   it("onnistuu projektikayttajalta", async () => {

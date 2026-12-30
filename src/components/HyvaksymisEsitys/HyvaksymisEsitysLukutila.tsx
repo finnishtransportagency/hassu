@@ -8,7 +8,7 @@ import {
   SahkopostiVastaanottaja,
 } from "@services/api";
 import { FormProvider, useForm } from "react-hook-form";
-import { HyvaksymisEsitysForm, getDefaultValuesForForm } from "./hyvaksymisEsitysFormUtil";
+import { HyvaksymisEsitysForm, adaptLadatutTiedostotNewToInput, getDefaultValuesForForm } from "./hyvaksymisEsitysFormUtil";
 import HyvaksymisEsitysTiedosto from "./LomakeComponents/HyvaksymisEsitysTiedosto";
 import useSnackbars from "src/hooks/useSnackbars";
 import useLoadingSpinner from "src/hooks/useLoadingSpinner";
@@ -73,10 +73,6 @@ export default function HyvaksymisEsitysLukutila({
     (hyvaksymisEsitys?.hyvaksymisEsitys?.length ?? 0) < HYVAKSYMISESITYKSEN_TIEDOSTOJA_VAHINTAAN;
   const [expandedAineisto, setExpandedAineisto] = useState<Key[]>([]);
   const api = useApi();
-  const hyvaksymisEsitysForm = useForm<HyvaksymisEsitysForm>({
-    defaultValues: getDefaultValuesForForm(hyvaksymisEsityksenTiedot),
-  });
-
   const avaaMuokkaus = useSpinnerAndSuccessMessage(async () => {
     await api.avaaHyvaksymisEsityksenMuokkaus({ oid, versio });
     await reloadData();
@@ -214,15 +210,8 @@ export default function HyvaksymisEsitysLukutila({
         <H2>Hyväksymisesitykseen liitettävä aineisto</H2>
         <H5 style={{ marginBottom: "0.5em" }}>Linkki hyväksymisesityksen aineistoon</H5>
         {url ? <ExtLink href={url}>{url}</ExtLink> : <p>-</p>}
-        {allekirjoittajanLinkkiHyvaksytty ? (
-          <FormProvider {...hyvaksymisEsitysForm}>
-            <HyvaksymisEsitysTiedostoAutoSave
-              form={hyvaksymisEsitysForm}
-              oid={oid}
-              versio={versio}
-              tiedostot={hyvaksymisEsitys?.hyvaksymisEsitys}
-            />
-          </FormProvider>
+        {allekirjoittajanLinkkiHyvaksytty && projektiOnAktiivinen && muokkauksenVoiAvata && nykyinenKayttaja?.omaaMuokkausOikeuden ? (
+          <HyvaksymisEsitysTiedostoAutoSave key={versio} tiedot={hyvaksymisEsityksenTiedot} />
         ) : (
           hyvaksymisEsitys?.hyvaksymisEsitys && (
             <>
@@ -523,28 +512,21 @@ export function IlmoituksenVastaanottajatTable(props: Readonly<{ vastaanottajat:
   return <HassuTable table={table} />;
 }
 
-type AutoSaveProps = {
-  form: ReturnType<typeof useForm<HyvaksymisEsitysForm>>;
-  oid: string;
-  versio: number;
-  tiedostot: LadattuTiedostoNew[] | null | undefined;
-};
-
-function HyvaksymisEsitysTiedostoAutoSave({ form, oid, versio, tiedostot }: Readonly<AutoSaveProps>) {
+function HyvaksymisEsitysTiedostoAutoSave({ tiedot }: Readonly<{ tiedot: HyvaksymisEsityksenTiedot }>) {
+  const { oid, versio, hyvaksymisEsitys } = tiedot;
+  const tiedostot = hyvaksymisEsitys?.hyvaksymisEsitys;
+  const form = useForm<HyvaksymisEsitysForm>({ defaultValues: getDefaultValuesForForm(tiedot) });
   const fields = form.watch("muokattavaHyvaksymisEsitys.hyvaksymisEsitys");
   const api = useApi();
   const { mutate: reloadData } = useHyvaksymisEsitys();
   const { withLoadingSpinner } = useLoadingSpinner();
   const { showSuccessMessage, showErrorMessage } = useSnackbars();
-  const existingUuids = useMemo(() => new Set(tiedostot?.map(({ uuid }) => uuid)), [tiedostot]);
-  const sentSignature = useRef<string | undefined>(undefined);
+  const savedFields = useMemo(() => adaptLadatutTiedostotNewToInput(tiedostot), [tiedostot]);
+  const sentSignature = useRef(JSON.stringify(savedFields));
 
   useEffect(() => {
     const updatedFields = fields ?? [];
-    if (!updatedFields.some((file) => !existingUuids.has(file.uuid))) {
-      return;
-    }
-    const signature = updatedFields.map(({ uuid }) => uuid).join(",");
+    const signature = JSON.stringify(updatedFields.map(({ nimi, uuid }) => ({ nimi, uuid })));
     if (sentSignature.current === signature) {
       return;
     }
@@ -557,16 +539,21 @@ function HyvaksymisEsitysTiedostoAutoSave({ form, oid, versio, tiedostot }: Read
             versio,
             hyvaksymisEsitys: updatedFields.map(({ nimi, uuid, tiedosto }) => ({ nimi, uuid, tiedosto })),
           });
-          showSuccessMessage("Allekirjoitettu hyväksymisesitys tallennettu. Muokkaustila on avattu.");
           await reloadData();
+          showSuccessMessage("Hyväksymisesityksen tiedostot tallennettu.");
         } catch (error) {
-          sentSignature.current = undefined;
-          showErrorMessage("Allekirjoitetun hyväksymisesityksen tallentaminen epäonnistui.");
-          log.error("Allekirjoitetun hyväksymisesityksen tallentaminen epäonnistui", error);
+          sentSignature.current = JSON.stringify(savedFields);
+          form.setValue("muokattavaHyvaksymisEsitys.hyvaksymisEsitys", savedFields);
+          showErrorMessage("Tiedostojen tallentaminen tai tietojen päivittäminen epäonnistui. Lataa sivu uudelleen.");
+          log.error("Hyväksymisesityksen tiedostojen tallentaminen tai tietojen päivittäminen epäonnistui", error);
         }
       })()
     );
-  }, [api, existingUuids, fields, oid, reloadData, showErrorMessage, showSuccessMessage, versio, withLoadingSpinner]);
+  }, [api, fields, form, oid, reloadData, savedFields, showErrorMessage, showSuccessMessage, versio, withLoadingSpinner]);
 
-  return <HyvaksymisEsitysTiedosto tiedostot={tiedostot} />;
+  return (
+    <FormProvider {...form}>
+      <HyvaksymisEsitysTiedosto tiedostot={tiedostot} />
+    </FormProvider>
+  );
 }

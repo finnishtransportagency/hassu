@@ -7,6 +7,9 @@ import { UserFixture } from "../../test/fixture/userFixture";
 import { getProjektiFromDB, insertProjektiToDB, removeProjektiFromDB, setupLocalDatabase } from "../util/databaseUtil";
 import {
   hyvaksyHyvaksymisEsitys,
+  avaaHyvaksymisEsityksenMuokkaus,
+  suljeHyvaksymisEsityksenMuokkaus,
+  tallennaHyvaksymisEsitys,
   haeHyvaksymisEsityksenTiedot,
   lahetaHyvaksymisEsitysAllekirjoittajalle,
   lataaAllekirjoitettuHyvaksymisEsitys,
@@ -18,7 +21,7 @@ import { TEST_HYVAKSYMISESITYS_INPUT_NO_TIEDOSTO } from "./TEST_HYVAKSYMISESITYS
 import * as API from "hassu-common/graphql/apiModel";
 import { expect } from "chai";
 import { DBProjekti, DBVaylaUser } from "../../src/database/model";
-import { IllegalAccessError, IllegalArgumentError } from "hassu-common/error";
+import { IllegalAccessError, IllegalArgumentError, SimultaneousUpdateError } from "hassu-common/error";
 import { DeepReadonly } from "hassu-common/specialTypes";
 import { emailClient } from "../../src/email/email";
 import { EmailOptions } from "../../src/email/model/emailOptions";
@@ -27,7 +30,7 @@ import { ValidationError } from "yup";
 import { parameters } from "../../src/aws/parameters";
 import { SqsClient } from "../../src/HyvaksymisEsitys/aineistoHandling/sqsClient";
 import { randomUUID } from "crypto";
-import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getS3Client } from "../../src/aws/client";
 import { config } from "../../src/config";
 import { asianhallintaService } from "../../src/asianhallinta/asianhallintaService";
@@ -222,7 +225,141 @@ describe("Hyväksymisesityksen tallentaminen ja allekirjoittajalle lähettämine
     await expect(kutsu).to.eventually.be.fulfilled;
   });
 
-  it("hyväksyy allekirjoittajalinkin ja avaa muokkauksen allekirjoitetun tiedoston latauksella", async () => {
+  it("palauttaa muokkauksen alkaessa tallennetut tiedostot myös luonnoksen muuttamisen jälkeen", async () => {
+    userFixture.loginAs(muokkaaja);
+    const julkaistu = {
+      ...TEST_HYVAKSYMISESITYS,
+      poistumisPaiva: "2033-01-01",
+      hyvaksymisPaiva: "2026-01-01",
+      lahetyskohde: API.HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA,
+      lisatiedot: "Julkaistut lisätiedot",
+    };
+    await insertProjektiToDB({
+      ...getProjektiBase(),
+      salt: "test-salt",
+      julkaistuHyvaksymisEsitys: julkaistu,
+      muokattavaHyvaksymisEsitys: { ...TEST_HYVAKSYMISESITYS, tila: API.HyvaksymisTila.HYVAKSYTTY },
+      aineistoHandledAt: "2022-01-02T03:00:00+02:00",
+    });
+
+    for (const { path } of TEST_HYVAKSYMISESITYS_FILES) {
+      await insertYllapitoFileToS3(`yllapito/tiedostot/projekti/${oid}/hyvaksymisesitys/${path}`);
+      await insertYllapitoFileToS3(`yllapito/tiedostot/projekti/${oid}/muokattava_hyvaksymisesitys/${path}`);
+    }
+    await getS3Client().send(
+      new PutObjectCommand({ Bucket: config.uploadBucketName, Key: signedFileKey, Body: "alkuperäinen allekirjoitettu" })
+    );
+    const alkuperainen = {
+      uuid: "signed-file",
+      nimi: "allekirjoitettu.pdf",
+      tiedosto: signedFileKey,
+    };
+    await lataaAllekirjoitettuHyvaksymisEsitys({
+      oid,
+      versio: 2,
+      hyvaksymisEsitys: [...(TEST_HYVAKSYMISESITYS_INPUT_NO_TIEDOSTO.hyvaksymisEsitys ?? []), alkuperainen],
+    });
+    const ennenMuokkausta = await getProjektiFromDB(oid);
+    await avaaHyvaksymisEsityksenMuokkaus({ oid, versio: 3 });
+    const avattu = await getProjektiFromDB(oid);
+    expect(avattu?.hyvaksymisEsityksenTiedostojenPalautuspiste?.tiedostot).to.deep.equal(
+      ennenMuokkausta?.muokattavaHyvaksymisEsitys?.hyvaksymisEsitys
+    );
+
+    await getS3Client().send(new PutObjectCommand({ Bucket: config.uploadBucketName, Key: signedFileKey, Body: "uusi tiedosto" }));
+    await tallennaHyvaksymisEsitys({
+      oid,
+      versio: 4,
+      muokattavaHyvaksymisEsitys: {
+        ...TEST_HYVAKSYMISESITYS_INPUT_NO_TIEDOSTO,
+        lisatiedot: "Muokkauksessa muutettu",
+        hyvaksymisEsitys: [{ ...alkuperainen, uuid: "replacement" }],
+      },
+    });
+    await expect(suljeHyvaksymisEsityksenMuokkaus({ oid, versio: 4 })).to.be.rejectedWith(SimultaneousUpdateError);
+    const muokattu = await getS3Client().send(
+      new GetObjectCommand({
+        Bucket: config.yllapitoBucketName,
+        Key: `yllapito/tiedostot/projekti/${oid}/muokattava_hyvaksymisesitys/hyvaksymisEsitys/allekirjoitettu.pdf`,
+      })
+    );
+    expect(await muokattu.Body?.transformToString()).to.equal("uusi tiedosto");
+    await tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle({
+      oid,
+      versio: 5,
+      muokattavaHyvaksymisEsitys: {
+        ...allekirjoittajaInput,
+        hyvaksymisEsitys: [{ uuid: "replacement", nimi: "allekirjoitettu.pdf" }],
+      },
+    });
+    userFixture.loginAs(projari);
+    await palautaHyvaksymisEsitys({ oid, versio: 6, syy: "Täydennä" });
+    userFixture.loginAs(muokkaaja);
+    await suljeHyvaksymisEsityksenMuokkaus({ oid, versio: 7 });
+    const suljettu = await getProjektiFromDB(oid);
+    expect(suljettu?.muokattavaHyvaksymisEsitys?.tila).to.equal(API.HyvaksymisTila.HYVAKSYTTY);
+    expect(suljettu?.muokattavaHyvaksymisEsitys?.hyvaksymisEsitys).to.deep.equal(
+      ennenMuokkausta?.muokattavaHyvaksymisEsitys?.hyvaksymisEsitys
+    );
+    expect(suljettu?.muokattavaHyvaksymisEsitys?.lisatiedot).to.equal("Julkaistut lisätiedot");
+    expect(suljettu?.julkaistuHyvaksymisEsitys).to.deep.equal(ennenMuokkausta?.julkaistuHyvaksymisEsitys);
+    expect(suljettu?.hyvaksymisEsityksenTiedostojenPalautuspiste).to.be.undefined;
+    const palautettu = await getS3Client().send(
+      new GetObjectCommand({
+        Bucket: config.yllapitoBucketName,
+        Key: `yllapito/tiedostot/projekti/${oid}/muokattava_hyvaksymisesitys/hyvaksymisEsitys/allekirjoitettu.pdf`,
+      })
+    );
+    expect(await palautettu.Body?.transformToString()).to.equal("alkuperäinen allekirjoitettu");
+    expect(await getYllapitoFilesUnderPath(`yllapito/tiedostot/projekti/${oid}/hyvaksymisesityksen_palautuspisteet/`)).to.be.empty;
+    const lukutila = await haeHyvaksymisEsityksenTiedot(oid);
+    expect(lukutila.hyvaksymisEsitys?.hyvaksymisEsitys?.map(({ uuid }) => uuid)).to.deep.equal(["hyvaksymis-esitys-uuid", "signed-file"]);
+  });
+
+  it("säilyttää jo muokkaustilassa olleen esityksen tiedostot, jos palautuspistettä ei ole", async () => {
+    userFixture.loginAs(muokkaaja);
+    await insertProjektiToDB({
+      ...getProjektiBase(),
+      julkaistuHyvaksymisEsitys: {
+        ...TEST_HYVAKSYMISESITYS,
+        poistumisPaiva: "2033-01-01",
+        lahetyskohde: API.HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA,
+      },
+      muokattavaHyvaksymisEsitys: { ...TEST_HYVAKSYMISESITYS, tila: API.HyvaksymisTila.MUOKKAUS },
+    });
+    for (const { path } of TEST_HYVAKSYMISESITYS_FILES) {
+      await insertYllapitoFileToS3(`yllapito/tiedostot/projekti/${oid}/hyvaksymisesitys/${path}`);
+      await insertYllapitoFileToS3(`yllapito/tiedostot/projekti/${oid}/muokattava_hyvaksymisesitys/${path}`);
+    }
+    await suljeHyvaksymisEsityksenMuokkaus({ oid, versio: 2 });
+    expect((await getProjektiFromDB(oid))?.muokattavaHyvaksymisEsitys?.hyvaksymisEsitys).to.deep.equal(
+      TEST_HYVAKSYMISESITYS.hyvaksymisEsitys
+    );
+    expect(
+      await getYllapitoFilesUnderPath(`yllapito/tiedostot/projekti/${oid}/muokattava_hyvaksymisesitys/hyvaksymisEsitys/`)
+    ).to.have.length(1);
+  });
+
+  it("palauttaa tyhjän tiedostolistan, jos muokkauksen alkaessa tiedostoja ei ollut", async () => {
+    userFixture.loginAs(muokkaaja);
+    await insertProjektiToDB({
+      ...getProjektiBase(),
+      julkaistuHyvaksymisEsitys: {
+        ...TEST_HYVAKSYMISESITYS,
+        poistumisPaiva: "2033-01-01",
+        lahetyskohde: API.HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA,
+      },
+      muokattavaHyvaksymisEsitys: { ...TEST_HYVAKSYMISESITYS, hyvaksymisEsitys: [], tila: API.HyvaksymisTila.HYVAKSYTTY },
+    });
+    for (const { path } of TEST_HYVAKSYMISESITYS_FILES) {
+      await insertYllapitoFileToS3(`yllapito/tiedostot/projekti/${oid}/hyvaksymisesitys/${path}`);
+    }
+    await avaaHyvaksymisEsityksenMuokkaus({ oid, versio: 2 });
+    await suljeHyvaksymisEsityksenMuokkaus({ oid, versio: 3 });
+    expect((await getProjektiFromDB(oid))?.muokattavaHyvaksymisEsitys?.hyvaksymisEsitys).to.deep.equal([]);
+  });
+
+  it("tallentaa allekirjoitetut tiedostot lukutilassa ja avaa muokkauksen erikseen", async () => {
     userFixture.loginAs(muokkaaja);
     await insertProjektiToDB({
       ...getProjektiBase(),
@@ -283,15 +420,25 @@ describe("Hyväksymisesityksen tallentaminen ja allekirjoittajalle lähettämine
     await lataaAllekirjoitettuHyvaksymisEsitys({
       oid,
       versio: 4,
+      hyvaksymisEsitys: [{ uuid: "signed-file", nimi: "allekirjoitettu.pdf", tiedosto: signedFileKey }],
+    });
+    const firstUpload = await haeHyvaksymisEsityksenTiedot(oid);
+    expect(firstUpload.hyvaksymisEsitys?.tila).to.equal(API.HyvaksymisTila.HYVAKSYTTY);
+    expect(firstUpload.hyvaksymisEsitys?.hyvaksymisEsitys?.map(({ uuid }) => uuid)).to.deep.equal(["signed-file"]);
+    expect(firstUpload.hyvaksymisEsitys?.hyvaksymisEsitys?.[0].tiedosto).to.equal(
+      `yllapito/tiedostot/projekti/${oid}/muokattava_hyvaksymisesitys/hyvaksymisEsitys/allekirjoitettu.pdf`
+    );
+    await lataaAllekirjoitettuHyvaksymisEsitys({
+      oid,
+      versio: 5,
       hyvaksymisEsitys: [
-        { uuid: "signed-file", nimi: "allekirjoitettu.pdf", tiedosto: signedFileKey },
+        { uuid: "signed-file", nimi: "allekirjoitettu.pdf" },
         { uuid: "signed-attachment", nimi: "allekirjoitettu-liite.pdf", tiedosto: signedAttachmentKey },
       ],
     });
     const updated = await getProjektiFromDB(oid);
-    expect(updated?.versio).to.equal(5);
-    expect(updated?.muokattavaHyvaksymisEsitys?.tila).to.equal(API.HyvaksymisTila.MUOKKAUS);
-    expect(updated?.muokattavaHyvaksymisEsitys?.lahetyskohde).to.equal(null);
+    expect(updated?.versio).to.equal(6);
+    expect(updated?.muokattavaHyvaksymisEsitys?.tila).to.equal(API.HyvaksymisTila.HYVAKSYTTY);
     expect(updated?.muokattavaHyvaksymisEsitys?.hyvaksymisEsitys?.map(({ uuid }) => uuid)).to.deep.equal([
       "signed-file",
       "signed-attachment",
@@ -306,6 +453,9 @@ describe("Hyväksymisesityksen tallentaminen ja allekirjoittajalle lähettämine
     expect(editableFiles).to.include(
       `yllapito/tiedostot/projekti/${oid}/muokattava_hyvaksymisesitys/${TEST_HYVAKSYMISESITYS_FILES[1].path}`
     );
+    expect((await haeHyvaksymisEsityksenTiedot(oid)).hyvaksymisEsitys?.hyvaksymisEsitys).to.have.length(2);
+    await avaaHyvaksymisEsityksenMuokkaus({ oid, versio: 6 });
+    expect((await getProjektiFromDB(oid))?.muokattavaHyvaksymisEsitys?.tila).to.equal(API.HyvaksymisTila.MUOKKAUS);
     const traficomiin = {
       ...TEST_HYVAKSYMISESITYS_INPUT_NO_TIEDOSTO,
       hyvaksymisEsitys: [
@@ -317,35 +467,35 @@ describe("Hyväksymisesityksen tallentaminen ja allekirjoittajalle lähettämine
       await expect(
         tallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksi({
           oid,
-          versio: 5,
+          versio: 7,
           muokattavaHyvaksymisEsitys: { ...traficomiin, hyvaksymisEsitys: tiedostot },
         })
       ).to.be.rejectedWith(ValidationError, "Lisää vähintään kaksi allekirjoitetun hyväksymisesityksen tiedostoa.");
-      expect((await getProjektiFromDB(oid))?.versio).to.equal(5);
+      expect((await getProjektiFromDB(oid))?.versio).to.equal(7);
     }
     await expect(
       tallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksi({
         oid,
-        versio: 5,
+        versio: 7,
         muokattavaHyvaksymisEsitys: { ...traficomiin, vastaanottajat: [] },
       })
     ).to.be.rejectedWith(ValidationError);
     await expect(
       tallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksi({
         oid,
-        versio: 5,
+        versio: 7,
         muokattavaHyvaksymisEsitys: { ...traficomiin, vastaanottajat: [{ sahkoposti: "virheellinen" }] },
       })
     ).to.be.rejectedWith(ValidationError);
-    await tallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksi({ oid, versio: 5, muokattavaHyvaksymisEsitys: traficomiin });
+    await tallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksi({ oid, versio: 7, muokattavaHyvaksymisEsitys: traficomiin });
     const pendingTraficom = await getProjektiFromDB(oid);
-    expect(pendingTraficom?.versio).to.equal(6);
+    expect(pendingTraficom?.versio).to.equal(8);
     expect(pendingTraficom?.muokattavaHyvaksymisEsitys).to.include({
       tila: API.HyvaksymisTila.ODOTTAA_HYVAKSYNTAA,
       lahetyskohde: API.HyvaksymisEsityksenLahetyskohde.TRAFICOM,
     });
     userFixture.loginAs(projari);
-    await expect(lahetaHyvaksymisEsitysAllekirjoittajalle({ oid, versio: 6 })).to.be.rejectedWith(
+    await expect(lahetaHyvaksymisEsitysAllekirjoittajalle({ oid, versio: 8 })).to.be.rejectedWith(
       IllegalArgumentError,
       "Hyväksymisesitys ei odota allekirjoittajan aineistolinkin hyväksyntää"
     );
@@ -361,10 +511,12 @@ describe("Hyväksymisesityksen tallentaminen ja allekirjoittajalle lähettämine
       messageSize: 0,
     });
     const asianhallintaStub = sinon.stub(asianhallintaService, "saveAndEnqueueSynchronization").resolves();
-    await hyvaksyHyvaksymisEsitys({ oid, versio: 6 });
+    await hyvaksyHyvaksymisEsitys({ oid, versio: 8 });
     const sentToTraficom = await getProjektiFromDB(oid);
     expect(sentToTraficom?.muokattavaHyvaksymisEsitys?.tila).to.equal(API.HyvaksymisTila.HYVAKSYTTY);
     expect(sentToTraficom?.julkaistuHyvaksymisEsitys?.lahetyskohde).to.equal(API.HyvaksymisEsityksenLahetyskohde.TRAFICOM);
+    expect(sentToTraficom?.hyvaksymisEsityksenTiedostojenPalautuspiste).to.be.undefined;
+    expect(await getYllapitoFilesUnderPath(`yllapito/tiedostot/projekti/${oid}/hyvaksymisesityksen_palautuspisteet/`)).to.be.empty;
     expect(turvapostiStub?.secondCall.firstArg.attachments).to.have.length(2);
     expect(turvapostiStub?.secondCall.firstArg.attachments).not.to.include(undefined);
     asianhallintaStub.restore();
@@ -442,9 +594,10 @@ describe("Hyväksymisesityksen tallentaminen ja allekirjoittajalle lähettämine
       hyvaksymisEsitys: [{ uuid: "signed-file", nimi: "allekirjoitettu.pdf", tiedosto: signedFileKey }],
     });
     expect((await haeHyvaksymisEsityksenTiedot(oid)).julkaistunLahetyskohde).to.equal(API.HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA);
+    await avaaHyvaksymisEsityksenMuokkaus({ oid, versio: 5 });
     await tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle({
       oid,
-      versio: 5,
+      versio: 6,
       muokattavaHyvaksymisEsitys: {
         ...allekirjoittajaInput,
         hyvaksymisEsitys: [{ uuid: "signed-file", nimi: "allekirjoitettu.pdf" }],
@@ -463,10 +616,12 @@ describe("Hyväksymisesityksen tallentaminen ja allekirjoittajalle lähettämine
 
     userFixture.loginAs(projari);
     turvapostiStub?.onSecondCall().resolves(accepted("uusi@sahkoposti.fi", "update-message"));
-    await lahetaHyvaksymisEsitysAllekirjoittajalle({ oid, versio: 6 });
+    await lahetaHyvaksymisEsitysAllekirjoittajalle({ oid, versio: 7 });
     const updated = await getProjektiFromDB(oid);
     expect(updated?.muokattavaHyvaksymisEsitys?.tila).to.equal(API.HyvaksymisTila.HYVAKSYTTY);
     expect(updated?.julkaistuHyvaksymisEsitys?.hyvaksymisEsitys?.map(({ uuid }) => uuid)).to.deep.equal(["signed-file"]);
+    expect(updated?.hyvaksymisEsityksenTiedostojenPalautuspiste).to.be.undefined;
+    expect(await getYllapitoFilesUnderPath(`yllapito/tiedostot/projekti/${oid}/hyvaksymisesityksen_palautuspisteet/`)).to.be.empty;
     expect(updated?.julkaistuHyvaksymisEsitys?.allekirjoittajaVastaanottajat?.[0]).to.include({
       sahkoposti: "uusi@sahkoposti.fi",
       messageId: "update-message",

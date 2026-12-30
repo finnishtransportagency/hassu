@@ -34,6 +34,8 @@ export function adaptHyvaksymisEsitysToAPI(
   const hyvaksymisEsitys =
     muokattavaHyvaksymisEsitys?.tila == API.HyvaksymisTila.HYVAKSYTTY ? julkaistuHyvaksymisEsitys : muokattavaHyvaksymisEsitys;
   const julkaistu = muokattavaHyvaksymisEsitys?.tila == API.HyvaksymisTila.HYVAKSYTTY;
+  const naytaMuokattavatHyvaksymisEsitysTiedostot =
+    julkaistu && julkaistuHyvaksymisEsitys?.lahetyskohde === API.HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA;
   const aineistotHandledAt = projekti.aineistoHandledAt;
 
   assertIsDefined(hyvaksymisEsitys, "jomman kumman olemassaolo on varmistettu aiemmin");
@@ -52,8 +54,13 @@ export function adaptHyvaksymisEsitysToAPI(
     lisatiedot: hyvaksymisEsitys.lisatiedot,
     laskutustiedot: adaptLaskutustiedotToAPI(hyvaksymisEsitys.laskutustiedot),
     hyvaksymisEsitys: adaptLadatutTiedostotToApi({
-      tiedostot: hyvaksymisEsitys.hyvaksymisEsitys,
-      path: joinPath(path, "hyvaksymisEsitys"),
+      tiedostot: naytaMuokattavatHyvaksymisEsitysTiedostot
+        ? muokattavaHyvaksymisEsitys?.hyvaksymisEsitys
+        : hyvaksymisEsitys.hyvaksymisEsitys,
+      path: joinPath(
+        naytaMuokattavatHyvaksymisEsitysTiedostot ? joinPath(getYllapitoPathForProjekti(oid), MUOKATTAVA_HYVAKSYMISESITYS_PATH) : path,
+        "hyvaksymisEsitys"
+      ),
     }),
     suunnitelma: adaptAineistotToAPI({ aineistot: hyvaksymisEsitys.suunnitelma, aineistotHandledAt, path: joinPath(path, "suunnitelma") }),
     muistutukset: adaptKunnallisetLadatutTiedostotToApi({ tiedostot: hyvaksymisEsitys.muistutukset, path: joinPath(path, "muistutukset") }),

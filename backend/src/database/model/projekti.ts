@@ -22,7 +22,7 @@ import {
 } from ".";
 import { suunnitelmanTilat } from "hassu-common/generated/kasittelynTila";
 import { AsianhallintaSynkronointi } from "@hassu/asianhallinta";
-import { JulkaistuHyvaksymisEsitys, MuokattavaHyvaksymisEsitys } from "./hyvaksymisEsitys";
+import { HyvaksymisEsityksenTiedostojenPalautuspiste, JulkaistuHyvaksymisEsitys, MuokattavaHyvaksymisEsitys } from "./hyvaksymisEsitys";
 import { AineistoNew, KunnallinenLadattuTiedosto, LadattuTiedostoNew, SahkopostiVastaanottaja } from "./common";
 
 export type DBVaylaUser = {
@@ -215,6 +215,7 @@ export type DBProjekti = {
   vuorovaikutusKierrosJulkaisut?: VuorovaikutusKierrosJulkaisu[] | null;
   muokattavaHyvaksymisEsitys?: MuokattavaHyvaksymisEsitys | null;
   julkaistuHyvaksymisEsitys?: JulkaistuHyvaksymisEsitys | null;
+  hyvaksymisEsityksenTiedostojenPalautuspiste?: HyvaksymisEsityksenTiedostojenPalautuspiste | null;
   nahtavillaoloVaihe?: NahtavillaoloVaihe | null;
   nahtavillaoloVaiheJulkaisut?: NahtavillaoloVaiheJulkaisu[] | null;
   lausuntoPyynnot?: LausuntoPyynto[] | null;

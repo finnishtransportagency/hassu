@@ -15,6 +15,7 @@ import {
 } from "../../tiedostot/paths";
 import { deleteFilesUnderSpecifiedVaihe } from "../s3Calls/deleteFiles";
 import { copyFilesFromVaiheToAnother } from "../s3Calls/copyFiles";
+import { poistaTiedostojenPalautuspiste } from "../tiedostojenPalautuspiste";
 import { assertIsDefined } from "../../util/assertions";
 import projektiDatabase, { HyvaksymisEsityksenTiedot } from "../dynamoKutsut";
 import {
@@ -130,6 +131,7 @@ export default async function hyvaksyHyvaksymisEsitys(input: API.TilaMuutosInput
     versio,
     julkaistuHyvaksymisEsitys,
   });
+  await poistaTiedostojenPalautuspiste(oid, projektiInDB.hyvaksymisEsityksenTiedostojenPalautuspiste);
 
   // Lähetä email hyväksymisesityksen laatijalle
   const emailOptions2 = createHyvaksymisesitysHyvaksyttyLaatijalleEmail(projektiInDB);

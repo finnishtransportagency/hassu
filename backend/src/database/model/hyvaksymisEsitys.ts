@@ -31,6 +31,11 @@ export type MuokattavaHyvaksymisEsitys = {
   palautusSyy?: string | null;
 } & IHyvaksymisEsitys;
 
+export type HyvaksymisEsityksenTiedostojenPalautuspiste = {
+  polku: string;
+  tiedostot: LadattuTiedostoNew[];
+};
+
 export type JulkaistuHyvaksymisEsitys = {
   poistumisPaiva: string;
   hyvaksyja?: string | null;

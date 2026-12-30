@@ -10,6 +10,7 @@ import getHyvaksymisEsityksenAineistot from "../getAineistot";
 import { JULKAISTU_HYVAKSYMISESITYS_PATH, MUOKATTAVA_HYVAKSYMISESITYS_PATH } from "../../tiedostot/paths";
 import { deleteFilesUnderSpecifiedVaihe } from "../s3Calls/deleteFiles";
 import { copyFilesFromVaiheToAnother } from "../s3Calls/copyFiles";
+import { poistaTiedostojenPalautuspiste } from "../tiedostojenPalautuspiste";
 import { assertIsDefined } from "../../util/assertions";
 import projektiDatabase, { HyvaksymisEsityksenTiedot } from "../dynamoKutsut";
 import {
@@ -57,6 +58,7 @@ export default async function lahetaHyvaksymisEsitysAllekirjoittajalle(input: AP
     hyvaksyja: nykyinenKayttaja.uid,
   };
   await projektiDatabase.tallennaJulkaistuHyvaksymisEsitysJaAsetaTilaHyvaksytyksi({ oid, versio, julkaistuHyvaksymisEsitys });
+  await poistaTiedostojenPalautuspiste(oid, projektiInDB.hyvaksymisEsityksenTiedostojenPalautuspiste);
 
   const emailOptions2 = createHyvaksymisesitysAllekirjoittajalleHyvaksyttyLaatijalleEmail(projektiInDB);
   if (emailOptions2.to) {
