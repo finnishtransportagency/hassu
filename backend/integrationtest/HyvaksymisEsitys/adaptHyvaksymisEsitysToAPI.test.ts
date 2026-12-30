@@ -155,6 +155,8 @@ describe("adaptHyvaksymisEsitysToApi", () => {
         ...TEST_HYVAKSYMISESITYS,
         tila: API.HyvaksymisTila.MUOKKAUS,
         palautusSyy: "Huono",
+        lahetyskohde: API.HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA,
+        allekirjoittajaVastaanottajat: [{ sahkoposti: "allekirjoittaja@sahkoposti.fi" }],
       },
       julkaistuHyvaksymisEsitys: {
         ...TEST_HYVAKSYMISESITYS,
@@ -264,6 +266,13 @@ describe("adaptHyvaksymisEsitysToApi", () => {
           sahkoposti: "vastaanottaja@sahkoposti.fi",
         },
       ],
+      allekirjoittajaVastaanottajat: [
+        {
+          __typename: "SahkopostiVastaanottaja",
+          sahkoposti: "allekirjoittaja@sahkoposti.fi",
+        },
+      ],
+      lahetyskohde: API.HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA,
       tila: "MUOKKAUS",
       palautusSyy: "Huono",
       hash: "f67cde5bf0977767e610740d0196732784a101160024d848d8c0a894d267d2c276c08b06e5076972480e98cf12a431676b36bf30b7a221415f91f14a9e1186a8",

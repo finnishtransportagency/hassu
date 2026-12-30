@@ -46,3 +46,42 @@ describe("Hyväksymisesityksen tiedostojen validointi", () => {
     });
   });
 });
+
+[TestType.FRONTEND, TestType.BACKEND].forEach((testType) => {
+  describe(`Hyväksymisesityksen Traficom-vastaanottajien validointi (${testType})`, () => {
+    function validate(
+      mode: ValidationMode,
+      variant: "traficom" | "allekirjoittaja" | undefined,
+      recipients?: { sahkoposti: string }[] | null
+    ) {
+      return hyvaksymisEsitysSchema.validateSyncAt(
+        "muokattavaHyvaksymisEsitys.vastaanottajat",
+        { muokattavaHyvaksymisEsitys: { vastaanottajat: recipients } },
+        {
+          context: {
+            testType,
+            submitVariant: { current: variant },
+            validationMode: { current: mode },
+          },
+        }
+      );
+    }
+
+    it("vaatii luonnokselle vastaanottajarivin riippumatta aiemmin valitusta lähetyskohteesta", () => {
+      for (const variant of [undefined, "allekirjoittaja", "traficom"] as const) {
+        expect(() => validate(ValidationMode.DRAFT, variant)).toThrow();
+        expect(() => validate(ValidationMode.DRAFT, variant, [])).toThrow();
+        expect(() => validate(ValidationMode.DRAFT, variant, [{ sahkoposti: "" }])).not.toThrow();
+      }
+    });
+
+    it("vaatii Traficom-vastaanottajan vain Traficom-lähetykselle", () => {
+      expect(() => validate(ValidationMode.PUBLISH, "allekirjoittaja")).not.toThrow();
+      expect(() => validate(ValidationMode.PUBLISH, "allekirjoittaja", null)).not.toThrow();
+      expect(() => validate(ValidationMode.PUBLISH, "allekirjoittaja", [])).not.toThrow();
+      expect(() => validate(ValidationMode.PUBLISH, "traficom")).toThrow();
+      expect(() => validate(ValidationMode.PUBLISH, "traficom", [])).toThrow();
+      expect(() => validate(ValidationMode.PUBLISH, "traficom", [{ sahkoposti: "vastaanottaja@example.com" }])).not.toThrow();
+    });
+  });
+});

@@ -107,8 +107,9 @@ export const hyvaksymisEsitysSchema = Yup.object().shape({
             })
             .required()
         )
-        .when("$submitVariant", {
-          is: (submitVariant: { current: string | undefined }) => submitVariant?.current === "traficom",
+        .when(["$submitVariant", "$validationMode"], {
+          is: (submitVariant: { current: string | undefined } | undefined, validationMode: ValidationModeState) =>
+            !isValidationModePublish(validationMode) || submitVariant?.current === "traficom",
           then: (schema) => schema.min(1).defined(),
           otherwise: (schema) => schema.nullable().notRequired(),
         }),
