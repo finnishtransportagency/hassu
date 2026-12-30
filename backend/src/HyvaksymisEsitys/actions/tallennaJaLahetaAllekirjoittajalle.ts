@@ -54,6 +54,7 @@ export default async function tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle
   const tallennettavaMuokattavaHyvaksymisEsitys = {
     ...newMuokattavaHyvaksymisEsitys,
     tila: API.HyvaksymisTila.ODOTTAA_HYVAKSYNTAA,
+    lahetyskohde: API.HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA,
   };
   auditLog.info("Tallenna hyväksymisesitys ja lähetä allekirjoittajalle", { oid, versio, tallennettavaMuokattavaHyvaksymisEsitys });
   assertIsDefined(kayttaja.uid, "Kayttaja.uid oltava määritelty");
@@ -66,7 +67,10 @@ export default async function tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle
 
   await SqsClient.addEventToSqsQueue({ operation: HyvaksymisEsitysAineistoOperation.ZIP_HYV_ES_AINEISTOT, oid });
 
-  const emailOptions = createHyvaksymisesitysAllekirjoittajalleEmail(projektiInDB);
+  const emailOptions = createHyvaksymisesitysAllekirjoittajalleEmail({
+    ...projektiInDB,
+    muokattavaHyvaksymisEsitys: { ...tallennettavaMuokattavaHyvaksymisEsitys, muokkaaja: kayttaja.uid },
+  });
   if (emailOptions.to) {
     await emailClient.sendEmail(emailOptions);
   } else {

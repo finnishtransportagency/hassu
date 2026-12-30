@@ -272,6 +272,7 @@ class HyvaksymisEsityksenDynamoKutsut extends ProjektiDatabase {
         "#versio = :versio, " +
         "#muokattavaHyvaksymisEsitys.#tila = :muokkaus, " +
         "#muokattavaHyvaksymisEsitys.#palautusSyy = :syy, " +
+        "#muokattavaHyvaksymisEsitys.#lahetyskohde = :lahetyskohde, " +
         "#paivitetty = :paivitetty",
       ExpressionAttributeNames: {
         "#versio": "versio",
@@ -279,12 +280,14 @@ class HyvaksymisEsityksenDynamoKutsut extends ProjektiDatabase {
         "#tila": "tila",
         "#paivitetty": "paivitetty",
         "#palautusSyy": "palautusSyy",
+        "#lahetyskohde": "lahetyskohde",
       },
       ExpressionAttributeValues: {
         ":versio": nextVersion,
         ":muokkaus": API.HyvaksymisTila.MUOKKAUS,
         ":paivitetty": nyt().format(FULL_DATE_TIME_FORMAT_WITH_TZ),
         ":syy": syy,
+        ":lahetyskohde": null,
         ":versioFromInput": versio,
       },
       ConditionExpression: "(attribute_not_exists(#versio) OR #versio = :versioFromInput)",

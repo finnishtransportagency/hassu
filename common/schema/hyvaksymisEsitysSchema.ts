@@ -21,7 +21,11 @@ export type HyvaksymisEsitysValidationContext = {
   validationMode: ValidationModeState;
   testType: TestType;
   submitVariant?: { current: "allekirjoittaja" | "traficom" | undefined };
+  vaadiKaksiHyvaksymisEsitysTiedostoa?: boolean;
 };
+
+export const HYVAKSYMISESITYKSEN_TIEDOSTOJA_VAHINTAAN = 2;
+export const HYVAKSYMISESITYKSEN_TIEDOSTOT_PUUTTUVAT = "Lisää vähintään kaksi allekirjoitetun hyväksymisesityksen tiedostoa.";
 
 // Scheman kentät on oletuksena non nullableja ja defined-tarkistus estää ettei kentän arvot voi olla määrittämättä (undefined)
 // defined-kenttien validointiviestit ei pitäisi tulla käyttöliittymälle koskaan sillä kenttien arvoja ei pitäisi saada määrittämättömäksi
@@ -39,28 +43,49 @@ export const hyvaksymisEsitysSchema = Yup.object().shape({
         }),
       kiireellinen: Yup.boolean().defined(),
       lisatiedot: Yup.string().defined(),
-      laskutustiedot: Yup.object().shape({
-        ovtTunnus: Yup.string()
-          .defined("OVT-tunnus on annettava")
-          .when("$validationMode", {
-            is: isValidationModePublish,
-            then: (schema) => schema.required("OVT-tunnus on pakollinen"),
-          }),
-        verkkolaskuoperaattorinTunnus: Yup.string()
-          .defined("Verkkolaskuoperaattorin välittäjätunnus on annettava")
-          .when("$validationMode", {
-            is: isValidationModePublish,
-            then: (schema) => schema.required("Verkkolaskuoperaattorin välittäjätunnus on pakollinen"),
-          }),
-        viitetieto: Yup.string()
-          .defined("Viitetieto on annettava")
-          .when("$validationMode", {
-            is: isValidationModePublish,
-            then: (schema) => schema.required("Viitetieto on pakollinen"),
-          }),
-      }),
+      laskutustiedot: Yup.object()
+        .shape({
+          ovtTunnus: Yup.string()
+            .defined("OVT-tunnus on annettava")
+            .when("$validationMode", {
+              is: isValidationModePublish,
+              then: (schema) => schema.required("OVT-tunnus on pakollinen"),
+            }),
+          verkkolaskuoperaattorinTunnus: Yup.string()
+            .defined("Verkkolaskuoperaattorin välittäjätunnus on annettava")
+            .when("$validationMode", {
+              is: isValidationModePublish,
+              then: (schema) => schema.required("Verkkolaskuoperaattorin välittäjätunnus on pakollinen"),
+            }),
+          viitetieto: Yup.string()
+            .defined("Viitetieto on annettava")
+            .when("$validationMode", {
+              is: isValidationModePublish,
+              then: (schema) => schema.required("Viitetieto on pakollinen"),
+            }),
+        })
+        .when("$submitVariant", {
+          is: (submitVariant: { current: string | undefined }) => submitVariant?.current === "allekirjoittaja",
+          then: () => Yup.object().nullable().notRequired().default(undefined),
+        }),
       kuulutuksetJaKutsu: getLadatutTiedostotNewSchema().defined(),
-      hyvaksymisEsitys: getLadatutTiedostotNewSchema().defined(),
+      hyvaksymisEsitys: getLadatutTiedostotNewSchema()
+        .defined()
+        .when("$validationMode", {
+          is: isValidationModePublish,
+          then: (schema) =>
+            schema.when("$submitVariant", {
+              is: (submitVariant: { current: string | undefined }) => submitVariant?.current === "traficom",
+              then: (s) =>
+                s.when("$vaadiKaksiHyvaksymisEsitysTiedostoa", {
+                  is: true,
+                  then: (files) =>
+                    files
+                      .required(HYVAKSYMISESITYKSEN_TIEDOSTOT_PUUTTUVAT)
+                      .min(HYVAKSYMISESITYKSEN_TIEDOSTOJA_VAHINTAAN, HYVAKSYMISESITYKSEN_TIEDOSTOT_PUUTTUVAT),
+                }),
+            }),
+        }),
       lausunnot: getLadatutTiedostotNewSchema().defined(),
       maanomistajaluettelo: getLadatutTiedostotNewSchema().defined(),
       muuAineistoKoneelta: getLadatutTiedostotNewSchema().defined(),
@@ -84,9 +109,9 @@ export const hyvaksymisEsitysSchema = Yup.object().shape({
         )
         .when("$submitVariant", {
           is: (submitVariant: { current: string | undefined }) => submitVariant?.current === "traficom",
-          then: (schema) => schema.min(1),
-        })
-        .defined(),
+          then: (schema) => schema.min(1).defined(),
+          otherwise: (schema) => schema.nullable().notRequired(),
+        }),
       allekirjoittajaVastaanottajat: Yup.array()
         .of(
           Yup.object()
@@ -106,10 +131,9 @@ export const hyvaksymisEsitysSchema = Yup.object().shape({
         )
         .when("$submitVariant", {
           is: (submitVariant: { current: string | undefined }) => submitVariant?.current === "allekirjoittaja",
-          then: (schema) => schema.min(1),
-        })
-        .nullable()
-        .defined(),
+          then: (schema) => schema.min(1).required(),
+          otherwise: (schema) => schema.nullable().notRequired(),
+        }),
     })
     .when(
       ["$testType", "$projekti"],

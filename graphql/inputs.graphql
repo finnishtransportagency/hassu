@@ -27,6 +27,12 @@ input TallennaHyvaksymisEsitysInput {
   muokattavaHyvaksymisEsitys: HyvaksymisEsitysInput!
 }
 
+input LataaAllekirjoitettuHyvaksymisEsitysInput {
+  oid: String!
+  versio: Int!
+  hyvaksymisEsitys: [LadattuTiedostoInputNew!]!
+}
+
 input PalautaInput {
   oid: String!
   versio: Int!

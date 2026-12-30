@@ -34,6 +34,7 @@ export default async function haeHyvaksymisEsityksenTiedot(oid: string): Promise
     versio,
     status,
     hyvaksymisEsitys,
+    julkaistunLahetyskohde: dbProjekti.julkaistuHyvaksymisEsitys?.lahetyskohde,
     vaiheOnAktiivinen,
     muokkauksenVoiAvata,
     aineistotValmiit: aineistotValmiit(aineistot, aineistoHandledAt),

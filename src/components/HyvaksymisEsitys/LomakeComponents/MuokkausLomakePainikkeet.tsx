@@ -3,7 +3,7 @@ import Button from "@components/button/Button";
 import Section from "@components/layout/Section2";
 import { Stack } from "@mui/system";
 import { SubmitHandler, useFormContext } from "react-hook-form";
-import { TallennaHyvaksymisEsitysInput, HyvaksymisEsityksenTiedot, AineistoInputNew } from "@services/api";
+import { TallennaHyvaksymisEsitysInput, HyvaksymisEsityksenTiedot, HyvaksymisEsityksenLahetyskohde, AineistoInputNew } from "@services/api";
 import React, { useCallback, useState } from "react";
 import { useHandleSubmitContext } from "src/hooks/useHandleSubmit";
 import useSnackbars from "src/hooks/useSnackbars";
@@ -17,6 +17,7 @@ import { AineistoKategoriat, kategorisoimattomatId } from "common/aineistoKatego
 import { FormAineistoNew } from "@components/projekti/common/Aineistot/util";
 import { useCheckAineistoValmiit } from "src/hooks/useCheckAineistoValmiit";
 import LahetaHyvaksyttavaksiDialog from "../Dialogs/LahetaHyvaksyttavaksiDialog";
+import { HYVAKSYMISESITYKSEN_TIEDOSTOJA_VAHINTAAN, HYVAKSYMISESITYKSEN_TIEDOSTOT_PUUTTUVAT } from "common/schema/hyvaksymisEsitysSchema";
 
 type Props = {
   hyvaksymisesitys: HyvaksymisEsityksenTiedot;
@@ -31,6 +32,7 @@ const adaptFormDataForAPI: (formData: HyvaksymisEsitysForm) => TallennaHyvaksymi
 
 export default function MuokkausLomakePainikkeet({ hyvaksymisesitys, aineistoKategoriat, variant, submitVariant }: Readonly<Props>) {
   const { showSuccessMessage } = useSnackbars();
+  const onAllekirjoittajanPaivitys = hyvaksymisesitys.julkaistunLahetyskohde === HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA;
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const {
     formState: { isDirty, isSubmitting },
@@ -40,6 +42,9 @@ export default function MuokkausLomakePainikkeet({ hyvaksymisesitys, aineistoKat
   const suunnitelma = watch("muokattavaHyvaksymisEsitys.suunnitelma");
   const muuAineistoVelhosta = watch("muokattavaHyvaksymisEsitys.muuAineistoVelhosta");
   const linkitetynProjektinAineisto = watch("muokattavaHyvaksymisEsitys.linkitetynProjektinAineisto");
+  const hyvaksymisEsitysTiedostot = watch("muokattavaHyvaksymisEsitys.hyvaksymisEsitys");
+  const hyvaksymisEsitysTiedostojaPuuttuu =
+    onAllekirjoittajanPaivitys && (hyvaksymisEsitysTiedostot?.length ?? 0) < HYVAKSYMISESITYKSEN_TIEDOSTOJA_VAHINTAAN;
 
   const { mutate: reloadProjekti } = useHyvaksymisEsitys();
 
@@ -114,14 +119,18 @@ export default function MuokkausLomakePainikkeet({ hyvaksymisesitys, aineistoKat
           try {
             const convertedFormData = adaptFormDataForAPI(formData);
             await api.tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle(convertedFormData);
-            showSuccessMessage("Tallennus ja allekirjoittajalle lähettäminen onnistui");
+            showSuccessMessage(
+              onAllekirjoittajanPaivitys
+                ? "Aineistolinkin päivityspyyntö lähetettiin projektipäällikölle hyväksyttäväksi."
+                : "Aineistolinkin lähetyspyyntö lähetettiin projektipäällikölle hyväksyttäväksi."
+            );
             reloadProjekti();
           } catch (error) {
             log.error("Virhe allekirjoittajalle lähetyksessä", error);
           }
         })()
       ),
-    [api, reloadProjekti, showSuccessMessage, withLoadingSpinner]
+    [api, onAllekirjoittajanPaivitys, reloadProjekti, showSuccessMessage, withLoadingSpinner]
   );
 
   const allekirjoittajaVastaanottajat = watch("muokattavaHyvaksymisEsitys.allekirjoittajaVastaanottajat") ?? [];
@@ -146,7 +155,7 @@ export default function MuokkausLomakePainikkeet({ hyvaksymisesitys, aineistoKat
               handleSubmit(() => setIsDialogOpen(true))();
             }}
           >
-            Lähetä linkki allekirjoittajalle
+            {onAllekirjoittajanPaivitys ? "Lähetä päivitys hyväksyttäväksi" : "Lähetä linkki allekirjoittajalle"}
           </Button>
         </Stack>
         <LahetaHyvaksyttavaksiDialog
@@ -157,6 +166,7 @@ export default function MuokkausLomakePainikkeet({ hyvaksymisesitys, aineistoKat
             handleSubmit(lahetaAllekirjoittajalle)();
           }}
           vastaanottajat={allekirjoittajaVastaanottajat}
+          onPaivitys={onAllekirjoittajanPaivitys}
         />
       </Section>
     );
@@ -164,6 +174,7 @@ export default function MuokkausLomakePainikkeet({ hyvaksymisesitys, aineistoKat
 
   return (
     <Section noDivider>
+      {hyvaksymisEsitysTiedostojaPuuttuu && <p>{HYVAKSYMISESITYKSEN_TIEDOSTOT_PUUTTUVAT}</p>}
       <Stack justifyContent={{ md: "flex-end" }} direction={{ xs: "column", md: "row" }}>
         {hyvaksymisesitys.hyvaksymisEsitys?.hyvaksymisPaiva && (
           <Button id="save" style={{ float: "left" }} type="button" onClick={suljeMuokkaus}>
@@ -175,13 +186,16 @@ export default function MuokkausLomakePainikkeet({ hyvaksymisesitys, aineistoKat
         </Button>
         <Button
           type="button"
-          disabled={lomakkeenAineistotEiKunnossa(
-            suunnitelma,
-            hyvaksymisesitys,
-            muuAineistoVelhosta,
-            linkitetynProjektinAineisto,
-            aineistoKategoriat
-          )}
+          disabled={
+            hyvaksymisEsitysTiedostojaPuuttuu ||
+            lomakkeenAineistotEiKunnossa(
+              suunnitelma,
+              hyvaksymisesitys,
+              muuAineistoVelhosta,
+              linkitetynProjektinAineisto,
+              aineistoKategoriat
+            )
+          }
           id="save_and_send_for_acceptance"
           primary
           onClick={() => {

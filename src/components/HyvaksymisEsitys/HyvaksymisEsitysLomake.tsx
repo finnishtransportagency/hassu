@@ -1,5 +1,11 @@
 // Contains code generated or recommended by Amazon Q
-import { HyvaksymisEsityksenTiedot, HyvaksymisTila, ProjektiTyyppi, SuunnittelustaVastaavaViranomainen } from "@services/api";
+import {
+  HyvaksymisEsityksenLahetyskohde,
+  HyvaksymisEsityksenTiedot,
+  HyvaksymisTila,
+  ProjektiTyyppi,
+  SuunnittelustaVastaavaViranomainen,
+} from "@services/api";
 import { useEffect, useMemo, useRef } from "react";
 import { FormProvider, UseFormProps, useForm } from "react-hook-form";
 import { HyvaksymisEsitysForm, getDefaultValuesForForm } from "./hyvaksymisEsitysFormUtil";
@@ -54,7 +60,13 @@ export default function HyvaksymisEsitysLomake({ hyvaksymisEsityksenTiedot }: Re
     defaultValues,
     mode: "onChange",
     reValidateMode: "onChange",
-    context: { validationMode, testType: TestType.FRONTEND, submitVariant },
+    context: {
+      validationMode,
+      testType: TestType.FRONTEND,
+      submitVariant,
+      vaadiKaksiHyvaksymisEsitysTiedostoa:
+        hyvaksymisEsityksenTiedot.julkaistunLahetyskohde === HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA,
+    },
   };
 
   const useFormReturn = useForm<HyvaksymisEsitysForm, HyvaksymisEsitysValidationContext>(formOptions);

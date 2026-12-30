@@ -84,6 +84,7 @@ export function adaptHyvaksymisEsitysToAPI(
     vastaanottajat: adaptSahkopostiVastaanottajatToAPI(hyvaksymisEsitys.vastaanottajat),
     allekirjoittajaVastaanottajat: adaptSahkopostiVastaanottajatToAPI(hyvaksymisEsitys.allekirjoittajaVastaanottajat),
     tila: muokattavaHyvaksymisEsitys?.tila ?? API.HyvaksymisTila.MUOKKAUS,
+    ...(hyvaksymisEsitys.lahetyskohde ? { lahetyskohde: hyvaksymisEsitys.lahetyskohde } : {}),
     hash: createHyvaksymisEsitysHash(oid, hyvaksymisEsitys.versio, salt),
     palautusSyy: muokattavaHyvaksymisEsitys?.palautusSyy,
     aineistopaketti: projekti.hyvEsAineistoPaketti

@@ -18,9 +18,10 @@ type Props = {
   onClose: () => void;
   oid: string;
   versio: number;
+  variant: "allekirjoittaja" | "traficom";
 };
 
-export default function PalautaDialog({ open, onClose, oid, versio }: Props) {
+export default function PalautaDialog({ open, onClose, oid, versio, variant }: Props) {
   const api = useApi();
   const { mutate: reloadData } = useHyvaksymisEsitys();
   const router = useRouter();
@@ -35,7 +36,7 @@ export default function PalautaDialog({ open, onClose, oid, versio }: Props) {
     await api.palautaHyvaksymisEsitys({ oid, versio, syy: data.syy });
     onClose();
     await reloadData();
-  }, "Kuulutuksen palautus onnistui");
+  }, "Hyväksymisesityksen palautus onnistui");
 
   const palautaMuokattavaksiJaPoistu = useSpinnerAndSuccessMessage(async (data: PalautusValues) => {
     await api.palautaHyvaksymisEsitys({ oid, versio, syy: data.syy });
@@ -43,17 +44,27 @@ export default function PalautaDialog({ open, onClose, oid, versio }: Props) {
     await reloadData();
     await new Promise((resolve) => setTimeout(resolve, 1000));
     await router.push(`/yllapito/projekti/${oid}`);
-  }, "Kuulutuksen palautus onnistui");
+  }, "Hyväksymisesityksen palautus onnistui");
 
   return (
     <div>
-      <HassuDialog open={open} title={"Hyväksymisesityksen palauttaminen"} onClose={onClose}>
+      <HassuDialog
+        open={open}
+        title={
+          variant === "allekirjoittaja"
+            ? "Palauta hyväksymisesityksen aineistolinkin lähetyspyyntö allekirjoittajalle"
+            : "Palauta hyväksymisesityksen lähettäminen Traficomiin"
+        }
+        onClose={onClose}
+      >
         <form>
           <HassuStack>
             <p>
-              Olet palauttamassa hyväksymisesityksen korjattavaksi. Hyväksymisesityksen tekijä saa tiedon palautuksesta ja sen syystä. Saat
-              ilmoituksen, kun hyväksymisesitys on taas valmis hyväksyttäväksi. Jos haluat itse muokata kuulutusta ja hyväksyä sen tehtyjen
-              muutoksien jälkeen, valitse Palauta ja siirry muokkaamaan.
+              {variant === "allekirjoittaja"
+                ? "Olet palauttamassa hyväksymisesityksen aineistolinkin lähetyspyynnön korjattavaksi. Hyväksymisesityksen tekijä saa tiedon palautuksesta ja sen syystä."
+                : "Olet palauttamassa hyväksymisesityksen Traficom-lähetyspyynnön korjattavaksi. Esityksen tekijä saa tiedon palautuksesta ja sen syystä."}{" "}
+              Saat ilmoituksen, kun hyväksymisesitys on taas valmis hyväksyttäväksi. Jos haluat itse muokata hyväksymisesitystä ja hyväksyä
+              tehtyjen muutoksien jälkeen, valitse Palauta ja siirry muokkaamaan.
             </p>
             <Textarea
               label="Syy palautukselle *"
@@ -68,7 +79,7 @@ export default function PalautaDialog({ open, onClose, oid, versio }: Props) {
               Palauta ja poistu
             </Button>
             <Button id="reject_and_edit" onClick={handleSubmit(palautaMuokattavaksi)}>
-              Siirry muokkaamaan
+              {variant === "allekirjoittaja" ? "Siirry muokkaamaan" : "Palauta ja siirry muokkaamaan"}
             </Button>
             <Button type="button" onClick={onClose}>
               Peruuta

@@ -19,6 +19,7 @@ export interface IEnnakkoNeuvottelu {
 
 export interface IHyvaksymisEsitys extends IEnnakkoNeuvottelu {
   allekirjoittajaVastaanottajat?: Array<SahkopostiVastaanottaja> | null;
+  lahetyskohde?: API.HyvaksymisEsityksenLahetyskohde | null;
   kiireellinen?: boolean | null;
   laskutustiedot?: Laskutustiedot | null;
   versio: number;

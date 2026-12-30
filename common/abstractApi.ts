@@ -84,10 +84,13 @@ import {
   TallennaHyvaksymisesitysMutationVariables,
   TallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksiMutationVariables,
   TallennaHyvaksymisEsitysJaLahetaAllekirjoittajalleMutationVariables,
+  LataaAllekirjoitettuHyvaksymisEsitysMutationVariables,
+  LataaAllekirjoitettuHyvaksymisEsitysInput,
   PalautaHyvaksymisEsitysMutationVariables,
   PalautaInput,
   TilaMuutosInput,
   HyvaksyHyvaksymisEsitysMutationVariables,
+  LahetaHyvaksymisEsitysAllekirjoittajalleMutationVariables,
   AvaaHyvaksymisEsityksenMuokkausMutationVariables,
   SuljeHyvaksymisEsityksenMuokkausMutationVariables,
   HyvaksymisEsityksenTiedot,
@@ -168,10 +171,22 @@ export const apiConfig: ApiConfig = {
     graphql: mutations.tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle,
     isYllapitoOperation: true,
   },
+  lataaAllekirjoitettuHyvaksymisEsitys: {
+    name: "lataaAllekirjoitettuHyvaksymisEsitys",
+    operationType: OperationType.Mutation,
+    graphql: mutations.lataaAllekirjoitettuHyvaksymisEsitys,
+    isYllapitoOperation: true,
+  },
   palautaHyvaksymisEsitys: {
     name: "palautaHyvaksymisEsitys",
     operationType: OperationType.Mutation,
     graphql: mutations.palautaHyvaksymisEsitys,
+    isYllapitoOperation: true,
+  },
+  lahetaHyvaksymisEsitysAllekirjoittajalle: {
+    name: "lahetaHyvaksymisEsitysAllekirjoittajalle",
+    operationType: OperationType.Mutation,
+    graphql: mutations.lahetaHyvaksymisEsitysAllekirjoittajalle,
     isYllapitoOperation: true,
   },
   hyvaksyHyvaksymisEsitys: {
@@ -559,10 +574,22 @@ export abstract class AbstractApi {
     } as TallennaHyvaksymisEsitysJaLahetaAllekirjoittajalleMutationVariables);
   }
 
+  async lataaAllekirjoitettuHyvaksymisEsitys(input: LataaAllekirjoitettuHyvaksymisEsitysInput): Promise<string> {
+    return await this.callYllapitoAPI(apiConfig.lataaAllekirjoitettuHyvaksymisEsitys, {
+      input,
+    } as LataaAllekirjoitettuHyvaksymisEsitysMutationVariables);
+  }
+
   async palautaHyvaksymisEsitys(input: PalautaInput): Promise<string> {
     return await this.callYllapitoAPI(apiConfig.palautaHyvaksymisEsitys, {
       input,
     } as PalautaHyvaksymisEsitysMutationVariables);
+  }
+
+  async lahetaHyvaksymisEsitysAllekirjoittajalle(input: TilaMuutosInput): Promise<string> {
+    return await this.callYllapitoAPI(apiConfig.lahetaHyvaksymisEsitysAllekirjoittajalle, {
+      input,
+    } as LahetaHyvaksymisEsitysAllekirjoittajalleMutationVariables);
   }
 
   async hyvaksyHyvaksymisEsitys(input: TilaMuutosInput): Promise<string> {

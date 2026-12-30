@@ -250,6 +250,59 @@ ${projektiPaallikkoSuffix}`,
   };
 }
 
+export function createHyvaksymisesitysAllekirjoittajalleHyvaksyttyEmail(
+  projekti: Pick<DBProjekti, "velho" | "oid" | "salt" | "muokattavaHyvaksymisEsitys" | "kayttoOikeudet">
+): EmailOptions {
+  assertIsDefined(projekti.muokattavaHyvaksymisEsitys);
+  const url = new URL(`https://${domain}/suunnitelma/${projekti.oid}/hyvaksymisesitysaineistot`);
+  url.searchParams.append("hash", createHyvaksymisEsitysHash(projekti.oid, projekti.muokattavaHyvaksymisEsitys.versio, projekti.salt));
+  return {
+    subject: `Valtion liikenneväylien suunnittelu: Hyväksymisesityksen ${projekti.velho?.nimi} aineisto tarkasteltavaksi`,
+    text: `Sait tämän viestin, koska sinut on merkitty hyväksymisesityksen allekirjoittajaksi (ratkaisijaksi) suunnitelmaan ${projekti.velho?.nimi}. Suunnitelman hyväksymisesitys ja sen aineisto löytyy oheisen linkin takaa ${url.href}
+
+Lisätiedot
+
+Huom! Varsinainen allekirjoituspyyntö lähetetään erillisessä sähköpostissa. Hyväksymisesityksen allekirjoittaminen tapahtuu VLS:n ulkopuolella oman organisaatiosi ohjeiden mukaisesti.
+
+Tämä viesti on lähetetty automaattisesti Valtion liikenneväylien suunnittelu -järjestelmän kautta eikä siihen voi vastata.`,
+    to: projekti.muokattavaHyvaksymisEsitys.allekirjoittajaVastaanottajat?.map((vo) => vo.sahkoposti),
+    cc: projektiPaallikkoJaVarahenkilotEmails(projekti.kayttoOikeudet),
+  };
+}
+
+export function createHyvaksymisesitysAllekirjoittajalleHyvaksyttyLaatijalleEmail(
+  projekti: Pick<DBProjekti, "velho" | "oid" | "muokattavaHyvaksymisEsitys" | "kayttoOikeudet">
+): EmailOptions {
+  assertIsDefined(projekti.muokattavaHyvaksymisEsitys);
+  const muokkaaja = projekti.kayttoOikeudet.find((ko) => ko.kayttajatunnus == projekti.muokattavaHyvaksymisEsitys?.muokkaaja);
+  const poistumisPaiva = projekti.muokattavaHyvaksymisEsitys.poistumisPaiva
+    ? dayjs(projekti.muokattavaHyvaksymisEsitys.poistumisPaiva).format("D.M.YYYY")
+    : "";
+  return {
+    subject: `Valtion liikenneväylien suunnittelu: Projektipäällikkö on hyväksynyt linkin lähettämisen allekirjoittajalle hyväksymisesityksen ${projekti.velho?.nimi} aineistoon`,
+    text: `Projektipäällikkö on hyväksynyt hyväksymisesityksen ${projekti.velho?.nimi} aineiston pääsylinkin allekirjoittajalle. Aineiston linkki lähetetään nyt allekirjoittajalle, jolloin linkki aktivoituu ja on voimassa ${poistumisPaiva} asti. https://${domain}/yllapito/projekti/${projekti.oid}/hyvaksymisesitys
+
+Tämä viesti on lähetetty automaattisesti Valtion liikenneväylien suunnittelu -järjestelmän kautta eikä siihen voi vastata.`,
+    to: muokkaaja?.email ?? undefined,
+  };
+}
+
+export function createHyvaksymisesitysAllekirjoittajallePalautettuLaatijalleEmail(
+  projekti: Pick<DBProjekti, "velho" | "oid" | "muokattavaHyvaksymisEsitys" | "kayttoOikeudet">,
+  syy: string
+): EmailOptions {
+  const muokkaaja = projekti.kayttoOikeudet.find((ko) => ko.kayttajatunnus == projekti.muokattavaHyvaksymisEsitys?.muokkaaja);
+  return {
+    subject: `Valtion liikenneväylien suunnittelu: Projektipäällikkö on palauttanut linkin lähettämisen allekirjoittajalle hyväksymisesityksen ${projekti.velho?.nimi} aineistoon. Projektipäällikkö on pyytänyt muokkaamaan sisältöä.`,
+    text: `Projektipäällikkö ei ole hyväksynyt hyväksymisesityksen ${projekti.velho?.nimi} aineiston pääsylinkin lähettämistä allekirjoittajalle. Projektipäällikkö on pyytänyt muokkaamaan aineistoa. Aineiston linkkiä ei lähetetä allekirjoittajalle, eikä linkki vielä aktivoidu.
+Syy palautukselle:
+${syy} https://${domain}/yllapito/projekti/${projekti.oid}/hyvaksymisesitys
+
+Tämä viesti on lähetetty automaattisesti Valtion liikenneväylien suunnittelu -järjestelmän kautta eikä siihen voi vastata.`,
+    to: muokkaaja?.email ?? undefined,
+  };
+}
+
 export function createHyvaksymisesitysHyvaksyttyLaatijalleEmail(
   projekti: Pick<DBProjekti, "velho" | "oid" | "muokattavaHyvaksymisEsitys" | "kayttoOikeudet">
 ): EmailOptions {

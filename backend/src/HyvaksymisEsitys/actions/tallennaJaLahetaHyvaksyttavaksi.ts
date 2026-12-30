@@ -68,6 +68,7 @@ export default async function tallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksi(in
   const tallennettavaMuokattavaHyvaksymisEsitys = {
     ...newMuokattavaHyvaksymisEsitys,
     tila: API.HyvaksymisTila.ODOTTAA_HYVAKSYNTAA,
+    lahetyskohde: API.HyvaksymisEsityksenLahetyskohde.TRAFICOM,
   };
   auditLog.info("Tallenna hyväksymisesitys", { oid, versio, tallennettavaMuokattavaHyvaksymisEsitys });
   assertIsDefined(kayttaja.uid, "Kayttaja.uid oltava määritelty");
@@ -102,7 +103,13 @@ async function validateCurrent(projektiInDB: HyvaksymisEsityksenTiedot, input: A
   if (input.versio !== projektiInDB.versio) {
     throw new SimultaneousUpdateError("Projektia on päivitetty tietokannassa. Lataa projekti uudelleen.");
   }
-  const context: HyvaksymisEsitysValidationContext = { validationMode: { current: ValidationMode.PUBLISH }, testType: TestType.BACKEND };
+  const context: HyvaksymisEsitysValidationContext = {
+    validationMode: { current: ValidationMode.PUBLISH },
+    testType: TestType.BACKEND,
+    submitVariant: { current: "traficom" },
+    vaadiKaksiHyvaksymisEsitysTiedostoa:
+      projektiInDB.julkaistuHyvaksymisEsitys?.lahetyskohde === API.HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA,
+  };
   hyvaksymisEsitysSchema.validateSync(input, {
     context,
   });
