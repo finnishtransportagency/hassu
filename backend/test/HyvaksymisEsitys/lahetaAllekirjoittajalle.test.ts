@@ -42,7 +42,7 @@ describe("lahetaHyvaksymisEsitysAllekirjoittajalle", () => {
     sinon.restore();
   });
 
-  it("should send two emails when project is waiting for approval", async () => {
+  it("should send the link to signers by secure email and notify the editor separately", async () => {
     const projekti = {
       ...baseProjekti,
       muokattavaHyvaksymisEsitys: {
@@ -51,27 +51,41 @@ describe("lahetaHyvaksymisEsitysAllekirjoittajalle", () => {
         versio: 1,
         muokkaaja: UserFixture.pekkaProjari.uid,
         poistumisPaiva: "2099-01-01",
-        allekirjoittajaVastaanottajat: [{ sahkoposti: "allekirjoittaja@example.com" }],
+        allekirjoittajaVastaanottajat: [{ sahkoposti: "allekirjoittaja@example.com" }, { sahkoposti: "toinen@example.com" }],
       },
     };
     sinon.stub(projektiDatabase, "loadProjektiByOid").resolves(projekti as any);
-    sinon.stub(projektiDatabase, "tallennaJulkaistuHyvaksymisEsitysJaAsetaTilaHyvaksytyksi").resolves(VERSIO + 1);
+    const saveStub = sinon.stub(projektiDatabase, "tallennaJulkaistuHyvaksymisEsitysJaAsetaTilaHyvaksytyksi").resolves(VERSIO + 1);
     sinon.stub(validateVaiheOnAktiivinen, "validateVaiheOnAktiivinen").resolves();
+    const sendTurvapostiStub = sinon.stub(emailClient, "sendTurvapostiEmail").resolves({
+      accepted: ["allekirjoittaja@example.com.sec"],
+      rejected: ["toinen@example.com.sec"],
+      pending: [],
+      messageId: "test-message",
+      envelope: { from: "test@example.com", to: ["allekirjoittaja@example.com.sec", "toinen@example.com.sec"] },
+      response: "OK",
+      envelopeTime: 0,
+      messageTime: 0,
+      messageSize: 0,
+    });
     const sendEmailStub = sinon.stub(emailClient, "sendEmail").resolves();
 
     const result = await lahetaHyvaksymisEsitysAllekirjoittajalle({ oid: OID, versio: VERSIO });
 
     expect(result).to.equal(OID);
-    expect(sendEmailStub.callCount).to.equal(2);
+    expect(sendTurvapostiStub.calledOnce).to.be.true;
+    expect(sendEmailStub.calledOnce).to.be.true;
 
-    // Ensimmäinen email allekirjoittajille
-    const email1 = sendEmailStub.firstCall.args[0];
-    expect(email1.to).to.deep.equal(["allekirjoittaja@example.com"]);
-    expect(email1.cc).to.include("pekka@example.com");
+    const signerEmail = sendTurvapostiStub.firstCall.args[0];
+    expect(signerEmail.to).to.deep.equal(["allekirjoittaja@example.com", "toinen@example.com"]);
+    expect(signerEmail.cc).to.include("pekka@example.com");
 
-    // Toinen email muokkaajalle
-    const email2 = sendEmailStub.secondCall.args[0];
-    expect(email2.to).to.equal("pekka@example.com");
+    const editorEmail = sendEmailStub.firstCall.args[0];
+    expect(editorEmail.to).to.equal("pekka@example.com");
+    const recipients = saveStub.firstCall.args[0].julkaistuHyvaksymisEsitys.allekirjoittajaVastaanottajat;
+    expect(recipients?.[0]).to.include({ sahkoposti: "allekirjoittaja@example.com", messageId: "test-message" });
+    expect(recipients?.[0].lahetetty).to.be.a("string");
+    expect(recipients?.[1]).to.include({ sahkoposti: "toinen@example.com", lahetysvirhe: true });
   });
 
   it("should throw if poistumisPaiva is missing", async () => {

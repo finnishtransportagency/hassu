@@ -40,7 +40,7 @@ export default async function lahetaHyvaksymisEsitysAllekirjoittajalle(input: AP
   const emailOptions = createHyvaksymisesitysAllekirjoittajalleHyvaksyttyEmail(projektiInDB);
   let messageInfo: SMTPTransport.SentMessageInfo | undefined;
   if (emailOptions.to && (!Array.isArray(emailOptions.to) || emailOptions.to.length > 0)) {
-    messageInfo = await emailClient.sendEmail(emailOptions);
+    messageInfo = await emailClient.sendTurvapostiEmail(emailOptions);
   } else {
     log.error("Ilmoitukselle ei loytynyt allekirjoittajan sahkopostiosoitetta");
   }

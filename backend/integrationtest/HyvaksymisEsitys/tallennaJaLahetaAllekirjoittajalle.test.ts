@@ -84,10 +84,12 @@ describe("Hyväksymisesityksen tallentaminen ja allekirjoittajalle lähettämine
   const userFixture = new UserFixture(userService);
   setupLocalDatabase();
   let emailStub: sinon.SinonStub<[options: EmailOptions], Promise<SMTPTransport.SentMessageInfo | undefined>> | undefined;
+  let turvapostiStub: sinon.SinonStub<[options: EmailOptions], Promise<SMTPTransport.SentMessageInfo | undefined>> | undefined;
 
   before(async () => {
     await deleteYllapitoFiles(`yllapito/tiedostot/projekti/${oid}/`);
     emailStub = sinon.stub(emailClient, "sendEmail");
+    turvapostiStub = sinon.stub(emailClient, "sendTurvapostiEmail");
     sinon.stub(parameters, "isAsianhallintaIntegrationEnabled").returns(Promise.resolve(false));
     sinon.stub(parameters, "isUspaIntegrationEnabled").returns(Promise.resolve(false));
     sinon.stub(parameters, "getAshaBaseUrl").resolves("https://example.com");
@@ -110,6 +112,7 @@ describe("Hyväksymisesityksen tallentaminen ja allekirjoittajalle lähettämine
     await removeProjektiFromDB(oid);
     userFixture.logout();
     emailStub?.reset();
+    turvapostiStub?.reset();
   });
 
   after(() => {
@@ -239,8 +242,8 @@ describe("Hyväksymisesityksen tallentaminen ja allekirjoittajalle lähettämine
       IllegalArgumentError,
       "Hyväksymisesitys odottaa allekirjoittajan aineistolinkin hyväksyntää"
     );
-    emailStub?.onSecondCall().resolves({
-      accepted: ["allekirjoittaja@sahkoposti.fi"],
+    turvapostiStub?.onFirstCall().resolves({
+      accepted: ["allekirjoittaja@sahkoposti.fi.sec"],
       rejected: [],
       pending: [],
       messageId: "test-message",
@@ -251,6 +254,7 @@ describe("Hyväksymisesityksen tallentaminen ja allekirjoittajalle lähettämine
       messageSize: 0,
     });
     await lahetaHyvaksymisEsitysAllekirjoittajalle({ oid, versio: 3 });
+    expect(turvapostiStub?.firstCall.firstArg.to).to.eql(["allekirjoittaja@sahkoposti.fi"]);
     const approved = await getProjektiFromDB(oid);
     expect(approved?.versio).to.equal(4);
     expect(approved?.muokattavaHyvaksymisEsitys?.tila).to.equal(API.HyvaksymisTila.HYVAKSYTTY);
@@ -345,8 +349,8 @@ describe("Hyväksymisesityksen tallentaminen ja allekirjoittajalle lähettämine
       IllegalArgumentError,
       "Hyväksymisesitys ei odota allekirjoittajan aineistolinkin hyväksyntää"
     );
-    const turvapostiStub = sinon.stub(emailClient, "sendTurvapostiEmail").resolves({
-      accepted: ["vastaanottaja@sahkoposti.fi"],
+    turvapostiStub?.onSecondCall().resolves({
+      accepted: ["vastaanottaja@sahkoposti.fi.sec"],
       rejected: [],
       pending: [],
       messageId: "traficom-message",
@@ -361,9 +365,8 @@ describe("Hyväksymisesityksen tallentaminen ja allekirjoittajalle lähettämine
     const sentToTraficom = await getProjektiFromDB(oid);
     expect(sentToTraficom?.muokattavaHyvaksymisEsitys?.tila).to.equal(API.HyvaksymisTila.HYVAKSYTTY);
     expect(sentToTraficom?.julkaistuHyvaksymisEsitys?.lahetyskohde).to.equal(API.HyvaksymisEsityksenLahetyskohde.TRAFICOM);
-    expect(turvapostiStub.firstCall.firstArg.attachments).to.have.length(2);
-    expect(turvapostiStub.firstCall.firstArg.attachments).not.to.include(undefined);
-    turvapostiStub.restore();
+    expect(turvapostiStub?.secondCall.firstArg.attachments).to.have.length(2);
+    expect(turvapostiStub?.secondCall.firstArg.attachments).not.to.include(undefined);
     asianhallintaStub.restore();
   });
 
@@ -412,7 +415,7 @@ describe("Hyväksymisesityksen tallentaminen ja allekirjoittajalle lähettämine
     await tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle({ oid, versio: 2, muokattavaHyvaksymisEsitys: allekirjoittajaInput });
     userFixture.loginAs(projari);
     const accepted = (address: string, messageId: string): SMTPTransport.SentMessageInfo => ({
-      accepted: [address],
+      accepted: [`${address}.sec`],
       rejected: [],
       pending: [],
       messageId,
@@ -422,7 +425,7 @@ describe("Hyväksymisesityksen tallentaminen ja allekirjoittajalle lähettämine
       messageTime: 0,
       messageSize: 0,
     });
-    emailStub?.onCall(1).resolves(accepted("allekirjoittaja@sahkoposti.fi", "first-message"));
+    turvapostiStub?.onFirstCall().resolves(accepted("allekirjoittaja@sahkoposti.fi", "first-message"));
     await lahetaHyvaksymisEsitysAllekirjoittajalle({ oid, versio: 3 });
     const firstPublished = (await getProjektiFromDB(oid))?.julkaistuHyvaksymisEsitys;
     expect(firstPublished?.allekirjoittajaVastaanottajat?.[0].messageId).to.equal("first-message");
@@ -455,11 +458,11 @@ describe("Hyväksymisesityksen tallentaminen ja allekirjoittajalle lähettämine
     });
     expect(pending?.julkaistuHyvaksymisEsitys).to.deep.equal(firstPublished);
     expect(await getYllapitoFilesUnderPath(publishedPrefix)).to.deep.equal(firstPublishedFiles);
-    expect(emailStub?.getCall(3).firstArg.to).to.eql([projariAsVaylaDBUser.email]);
-    expect(emailStub?.callCount).to.equal(4);
+    expect(emailStub?.getCall(2).firstArg.to).to.eql([projariAsVaylaDBUser.email]);
+    expect(emailStub?.callCount).to.equal(3);
 
     userFixture.loginAs(projari);
-    emailStub?.onCall(4).resolves(accepted("uusi@sahkoposti.fi", "update-message"));
+    turvapostiStub?.onSecondCall().resolves(accepted("uusi@sahkoposti.fi", "update-message"));
     await lahetaHyvaksymisEsitysAllekirjoittajalle({ oid, versio: 6 });
     const updated = await getProjektiFromDB(oid);
     expect(updated?.muokattavaHyvaksymisEsitys?.tila).to.equal(API.HyvaksymisTila.HYVAKSYTTY);
@@ -469,7 +472,7 @@ describe("Hyväksymisesityksen tallentaminen ja allekirjoittajalle lähettämine
       messageId: "update-message",
     });
     expect(await getYllapitoFilesUnderPath(publishedPrefix)).to.include(`${publishedPrefix}hyvaksymisEsitys/allekirjoitettu.pdf`);
-    expect(emailStub?.getCall(4).firstArg.to).to.eql(["uusi@sahkoposti.fi"]);
+    expect(turvapostiStub?.secondCall.firstArg.to).to.eql(["uusi@sahkoposti.fi"]);
   });
 
   it("kertoo julkaistun Traficom-esityksen lähetyskohteen", async () => {
