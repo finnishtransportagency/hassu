@@ -36,6 +36,10 @@ import {
   EsikatseleHyvaksymisEsityksenTiedostotQueryVariables,
   TallennaHyvaksymisesitysMutationVariables,
   TallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksiMutationVariables,
+  TilaMuutosInput,
+  TallennaHyvaksymisEsitysJaLahetaAllekirjoittajalleMutationVariables,
+  LataaAllekirjoitettuHyvaksymisEsitysMutationVariables,
+  LahetaHyvaksymisEsitysAllekirjoittajalleMutationVariables,
   PalautaHyvaksymisEsitysMutationVariables,
   HyvaksyHyvaksymisEsitysMutationVariables,
   AvaaHyvaksymisEsityksenMuokkausMutationVariables,
@@ -89,6 +93,10 @@ import {
   suljeHyvaksymisEsityksenMuokkaus,
   tallennaHyvaksymisEsitys,
   tallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksi,
+  lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi,
+  tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle,
+  lataaAllekirjoitettuHyvaksymisEsitys,
+  lahetaHyvaksymisEsitysAllekirjoittajalle,
   esikatseleHyvaksymisEsityksenTiedostot,
   esikatseleHyvaksyttavaHyvaksymisEsityksenTiedostot,
   haeHyvaksymisEsityksenTiedot,
@@ -137,6 +145,18 @@ export async function executeYllapitoOperation(event: AppSyncResolverEvent<unkno
     case apiConfig.tallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksi.name:
       return await tallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksi(
         (event.arguments as TallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksiMutationVariables).input
+      );
+    case apiConfig.lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi.name:
+      return await lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi((event.arguments as { input: TilaMuutosInput }).input);
+    case apiConfig.tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle.name:
+      return await tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle(
+        (event.arguments as TallennaHyvaksymisEsitysJaLahetaAllekirjoittajalleMutationVariables).input
+      );
+    case apiConfig.lataaAllekirjoitettuHyvaksymisEsitys.name:
+      return await lataaAllekirjoitettuHyvaksymisEsitys((event.arguments as LataaAllekirjoitettuHyvaksymisEsitysMutationVariables).input);
+    case apiConfig.lahetaHyvaksymisEsitysAllekirjoittajalle.name:
+      return await lahetaHyvaksymisEsitysAllekirjoittajalle(
+        (event.arguments as LahetaHyvaksymisEsitysAllekirjoittajalleMutationVariables).input
       );
     case apiConfig.palautaHyvaksymisEsitys.name:
       return await palautaHyvaksymisEsitys((event.arguments as PalautaHyvaksymisEsitysMutationVariables).input);

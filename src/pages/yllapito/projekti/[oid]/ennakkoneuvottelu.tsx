@@ -233,7 +233,7 @@ function EnnakkoNeuvotteluLomake({ projekti }: { projekti: ProjektiLisatiedolla 
                 <LinkitetynProjektinAineisto aineistoKategoriat={aineistoKategoriat} ennakkoneuvottelu={true} />
               </Section>
               <Section>
-                <Vastaanottajat ennakkoneuvottelu={true} />
+                <Vastaanottajat variant="ennakkoneuvottelu" />
               </Section>
               {projekti.ennakkoNeuvotteluJulkaisu && (
                 <Section>

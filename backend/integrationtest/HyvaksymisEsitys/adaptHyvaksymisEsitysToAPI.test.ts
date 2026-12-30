@@ -147,6 +147,34 @@ describe("adaptHyvaksymisEsitysToApi", () => {
     expect(hyvaksymisEsitys?.tila).to.eql(API.HyvaksymisTila.HYVAKSYTTY);
   });
 
+  it("näyttää allekirjoittajalle lähetetyn esityksen lukutilassa muokattavat tiedostot mutta muut julkaistut tiedot", () => {
+    const projektiInDB = {
+      oid: "1",
+      salt: "jotain",
+      muokattavaHyvaksymisEsitys: {
+        versio: 1,
+        tila: API.HyvaksymisTila.HYVAKSYTTY,
+        lisatiedot: "muokattava",
+        hyvaksymisEsitys: [{ uuid: "signed", nimi: "allekirjoitettu.pdf", lisatty: "2026-01-01" }],
+      },
+      julkaistuHyvaksymisEsitys: {
+        versio: 1,
+        poistumisPaiva: "2033-01-01",
+        lisatiedot: "julkaistu",
+        lahetyskohde: API.HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA,
+        hyvaksymisEsitys: [{ uuid: "published", nimi: "julkaistu.pdf", lisatty: "2026-01-01" }],
+      },
+    };
+    const esitys = adaptHyvaksymisEsitysToAPI(projektiInDB);
+    expect(esitys?.lisatiedot).to.equal("julkaistu");
+    expect(esitys?.hyvaksymisEsitys?.[0]).to.include({
+      uuid: "signed",
+      tiedosto: "yllapito/tiedostot/projekti/1/muokattava_hyvaksymisesitys/hyvaksymisEsitys/allekirjoitettu.pdf",
+    });
+    projektiInDB.julkaistuHyvaksymisEsitys.lahetyskohde = API.HyvaksymisEsityksenLahetyskohde.TRAFICOM;
+    expect(adaptHyvaksymisEsitysToAPI(projektiInDB)?.hyvaksymisEsitys?.[0].uuid).to.equal("published");
+  });
+
   it("sisällyttää adaptoidessa kaikki tiedot adaptoinnin tulokseen", () => {
     const projektiInDB = {
       oid: "1",
@@ -155,6 +183,8 @@ describe("adaptHyvaksymisEsitysToApi", () => {
         ...TEST_HYVAKSYMISESITYS,
         tila: API.HyvaksymisTila.MUOKKAUS,
         palautusSyy: "Huono",
+        lahetyskohde: API.HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA,
+        allekirjoittajaVastaanottajat: [{ sahkoposti: "allekirjoittaja@sahkoposti.fi" }],
       },
       julkaistuHyvaksymisEsitys: {
         ...TEST_HYVAKSYMISESITYS,
@@ -264,6 +294,13 @@ describe("adaptHyvaksymisEsitysToApi", () => {
           sahkoposti: "vastaanottaja@sahkoposti.fi",
         },
       ],
+      allekirjoittajaVastaanottajat: [
+        {
+          __typename: "SahkopostiVastaanottaja",
+          sahkoposti: "allekirjoittaja@sahkoposti.fi",
+        },
+      ],
+      lahetyskohde: API.HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA,
       tila: "MUOKKAUS",
       palautusSyy: "Huono",
       hash: "f67cde5bf0977767e610740d0196732784a101160024d848d8c0a894d267d2c276c08b06e5076972480e98cf12a431676b36bf30b7a221415f91f14a9e1186a8",

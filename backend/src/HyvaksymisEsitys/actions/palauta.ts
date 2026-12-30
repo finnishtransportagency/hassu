@@ -2,14 +2,25 @@ import * as API from "hassu-common/graphql/apiModel";
 import { IllegalArgumentError } from "hassu-common/error";
 import { requireOmistaja, requirePermissionLuku } from "../../user/userService";
 import projektiDatabase, { HyvaksymisEsityksenTiedot } from "../dynamoKutsut";
+import { createHyvaksymisesitysAllekirjoittajallePalautettuLaatijalleEmail } from "../../email/emailTemplates";
+import { emailClient } from "../../email/email";
+import { log } from "../../logger";
 
 export default async function palautaHyvaksymisEsitys(input: API.PalautaInput): Promise<string> {
   requirePermissionLuku();
   const { oid, versio, syy } = input;
   const projektiInDB = await projektiDatabase.haeProjektinTiedotHyvaksymisEsityksesta(oid);
   validate(projektiInDB);
-  // Päivitä muokattavaHyvaksymisEsityksen tila palautetuksi ja päivitä hylkäyssyy
   await projektiDatabase.palautaHyvaksymisEsityksenTilaMuokkaukseksiJaAsetaSyy({ oid, versio, syy });
+
+  if (projektiInDB.muokattavaHyvaksymisEsitys?.lahetyskohde === API.HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA) {
+    const emailOptions = createHyvaksymisesitysAllekirjoittajallePalautettuLaatijalleEmail(projektiInDB, syy);
+    if (emailOptions.to) {
+      await emailClient.sendEmail(emailOptions);
+    } else {
+      log.error("Ilmoitukselle ei loytynyt muokkaajan sahkopostiosoitetta");
+    }
+  }
   return oid;
 }
 

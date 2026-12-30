@@ -55,6 +55,7 @@ export function getDefaultValuesForForm(hyvaksymisEsityksenTiedot: HyvaksymisEsi
     linkitetynProjektinAineisto,
     maanomistajaluettelo,
     vastaanottajat,
+    allekirjoittajaVastaanottajat,
   } = muokattavaHyvaksymisEsitys ?? {};
   const { ovtTunnus, verkkolaskuoperaattorinTunnus, viitetieto } = laskutustiedot ?? {};
   const muistutuksetSorted =
@@ -89,6 +90,9 @@ export function getDefaultValuesForForm(hyvaksymisEsityksenTiedot: HyvaksymisEsi
       vastaanottajat: vastaanottajat?.length
         ? vastaanottajat.map(({ sahkoposti }) => ({ sahkoposti }))
         : [{ sahkoposti: "kirjaamo@traficom.fi" }],
+      allekirjoittajaVastaanottajat: allekirjoittajaVastaanottajat?.length
+        ? allekirjoittajaVastaanottajat.map(({ sahkoposti }) => ({ sahkoposti }))
+        : [{ sahkoposti: "" }],
     },
   };
 }

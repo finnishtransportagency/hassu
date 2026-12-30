@@ -1,3 +1,4 @@
+// Contains code generated or recommended by Amazon Q
 import Button from "@components/button/Button";
 import { useRef } from "react";
 import { useFormContext } from "react-hook-form";
@@ -9,6 +10,7 @@ import {
   transformToInput,
 } from "../hyvaksymisEsitysFormUtil";
 import { HyvaksymisEsitysEnnakkoNeuvotteluProps } from "./LinkinVoimassaoloaika";
+import Notification, { NotificationType } from "@components/notification/Notification";
 
 export default function AineistonEsikatselu({ ennakkoneuvottelu }: Readonly<HyvaksymisEsitysEnnakkoNeuvotteluProps>) {
   const hiddenLinkRef = useRef<HTMLAnchorElement | null>();
@@ -18,11 +20,11 @@ export default function AineistonEsikatselu({ ennakkoneuvottelu }: Readonly<Hyva
   return (
     <>
       <H3 variant="h2">{ennakkoneuvottelu ? "Aineistolinkin" : "Hyväksymisesityksen"} sisällön esikatselu</H3>
-      <p>
+      <Notification type={NotificationType.INFO_GRAY}>
         {ennakkoneuvottelu
           ? "Esikatsele aineistolinkin sisältö ennen sen lähettämistä eteenpäin."
           : "Esikatsele hyväksymisesitys ennen sen lähettämistä eteenpäin."}
-      </p>
+      </Notification>
       <a
         className="hidden"
         id="esikatsele-hyvaksymisesitys-link"

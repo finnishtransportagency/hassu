@@ -83,10 +83,14 @@ import {
   TallennaHyvaksymisEsitysInput,
   TallennaHyvaksymisesitysMutationVariables,
   TallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksiMutationVariables,
+  TallennaHyvaksymisEsitysJaLahetaAllekirjoittajalleMutationVariables,
+  LataaAllekirjoitettuHyvaksymisEsitysMutationVariables,
+  LataaAllekirjoitettuHyvaksymisEsitysInput,
   PalautaHyvaksymisEsitysMutationVariables,
   PalautaInput,
   TilaMuutosInput,
   HyvaksyHyvaksymisEsitysMutationVariables,
+  LahetaHyvaksymisEsitysAllekirjoittajalleMutationVariables,
   AvaaHyvaksymisEsityksenMuokkausMutationVariables,
   SuljeHyvaksymisEsityksenMuokkausMutationVariables,
   HyvaksymisEsityksenTiedot,
@@ -119,7 +123,7 @@ export enum OperationType {
   Query,
 }
 
-export type OperationName = keyof typeof queries | keyof typeof mutations;
+export type OperationName = keyof typeof queries | keyof typeof mutations | "lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi";
 
 export type OperationConfig = {
   name: OperationName;
@@ -161,10 +165,36 @@ export const apiConfig: ApiConfig = {
     graphql: mutations.tallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksi,
     isYllapitoOperation: true,
   },
+  lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi: {
+    name: "lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi",
+    operationType: OperationType.Mutation,
+    graphql: `mutation LahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi($input: TilaMuutosInput!) {
+      lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi(input: $input)
+    }`,
+    isYllapitoOperation: true,
+  },
+  tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle: {
+    name: "tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle",
+    operationType: OperationType.Mutation,
+    graphql: mutations.tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle,
+    isYllapitoOperation: true,
+  },
+  lataaAllekirjoitettuHyvaksymisEsitys: {
+    name: "lataaAllekirjoitettuHyvaksymisEsitys",
+    operationType: OperationType.Mutation,
+    graphql: mutations.lataaAllekirjoitettuHyvaksymisEsitys,
+    isYllapitoOperation: true,
+  },
   palautaHyvaksymisEsitys: {
     name: "palautaHyvaksymisEsitys",
     operationType: OperationType.Mutation,
     graphql: mutations.palautaHyvaksymisEsitys,
+    isYllapitoOperation: true,
+  },
+  lahetaHyvaksymisEsitysAllekirjoittajalle: {
+    name: "lahetaHyvaksymisEsitysAllekirjoittajalle",
+    operationType: OperationType.Mutation,
+    graphql: mutations.lahetaHyvaksymisEsitysAllekirjoittajalle,
     isYllapitoOperation: true,
   },
   hyvaksyHyvaksymisEsitys: {
@@ -546,10 +576,32 @@ export abstract class AbstractApi {
     } as TallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksiMutationVariables);
   }
 
+  async lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi(input: TilaMuutosInput): Promise<string> {
+    return await this.callYllapitoAPI(apiConfig.lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi, { input });
+  }
+
+  async tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle(input: TallennaHyvaksymisEsitysInput): Promise<string> {
+    return await this.callYllapitoAPI(apiConfig.tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle, {
+      input,
+    } as TallennaHyvaksymisEsitysJaLahetaAllekirjoittajalleMutationVariables);
+  }
+
+  async lataaAllekirjoitettuHyvaksymisEsitys(input: LataaAllekirjoitettuHyvaksymisEsitysInput): Promise<string> {
+    return await this.callYllapitoAPI(apiConfig.lataaAllekirjoitettuHyvaksymisEsitys, {
+      input,
+    } as LataaAllekirjoitettuHyvaksymisEsitysMutationVariables);
+  }
+
   async palautaHyvaksymisEsitys(input: PalautaInput): Promise<string> {
     return await this.callYllapitoAPI(apiConfig.palautaHyvaksymisEsitys, {
       input,
     } as PalautaHyvaksymisEsitysMutationVariables);
+  }
+
+  async lahetaHyvaksymisEsitysAllekirjoittajalle(input: TilaMuutosInput): Promise<string> {
+    return await this.callYllapitoAPI(apiConfig.lahetaHyvaksymisEsitysAllekirjoittajalle, {
+      input,
+    } as LahetaHyvaksymisEsitysAllekirjoittajalleMutationVariables);
   }
 
   async hyvaksyHyvaksymisEsitys(input: TilaMuutosInput): Promise<string> {

@@ -21,6 +21,7 @@ import { SqsClient } from "../aineistoHandling/sqsClient";
 import { HyvaksymisEsitysAineistoOperation } from "../aineistoHandling/sqsEvent";
 import { getAineistoKategoriat, kategorisoimattomatId } from "hassu-common/aineistoKategoriat";
 import aineistoImportPending from "../aineistoImportPending";
+import omit from "lodash/omit";
 
 /**
  * Hakee halutun projektin tiedot ja tallentaa inputin perusteella muokattavalle hyväksymisesitykselle uudet tiedot
@@ -64,18 +65,58 @@ export default async function tallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksi(in
       uudetTiedostot.map((ladattuTiedosto) => persistFile({ oid, ladattuTiedosto, vaihePrefix: MUOKATTAVA_HYVAKSYMISESITYS_PATH }))
     );
   }
-  // Tallenna adaptaation tulos "odottaa hyväksyntää" tilalla varustettuna tietokantaan
+  assertIsDefined(kayttaja.uid, "Kayttaja.uid oltava määritelty");
+  return await lahetaHyvaksyttavaksi(projektiInDB, newMuokattavaHyvaksymisEsitys, versio, kayttaja.uid);
+}
+
+export async function lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi(input: API.TilaMuutosInput): Promise<string> {
+  const kayttaja = requirePermissionLuku();
+  const { oid, versio } = input;
+  const projektiInDB = await projektiDatabase.loadProjektiByOid(oid);
+  assertIsDefined(projektiInDB, "projekti pitää olla olemassa");
+  requirePermissionMuokkaa(projektiInDB);
+  if (versio !== projektiInDB.versio) {
+    throw new SimultaneousUpdateError("Projektia on päivitetty tietokannassa. Lataa projekti uudelleen.");
+  }
+  const julkaistu = projektiInDB.julkaistuHyvaksymisEsitys;
+  const muokattava = projektiInDB.muokattavaHyvaksymisEsitys;
+  if (
+    muokattava?.tila !== API.HyvaksymisTila.HYVAKSYTTY ||
+    julkaistu?.lahetyskohde !== API.HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA
+  ) {
+    throw new IllegalArgumentError("Tallennetun esityksen voi lähettää hyväksyttäväksi vain allekirjoittajalinkin hyväksymisen jälkeen.");
+  }
+  const tallennettu: MuokattavaHyvaksymisEsitys = {
+    ...omit(julkaistu, ["hyvaksyja", "hyvaksymisPaiva", "asianhallintaEventId"]),
+    hyvaksymisEsitys: muokattava.hyvaksymisEsitys,
+    vastaanottajat: julkaistu.vastaanottajat?.map(({ sahkoposti }) => ({ sahkoposti })),
+    tila: API.HyvaksymisTila.HYVAKSYTTY,
+  };
+  validateHyvaksymisEsitys({ oid, versio, muokattavaHyvaksymisEsitys: tallennettu }, true);
+  await validateVaiheOnAktiivinen(projektiInDB);
+  validateUpcoming(tallennettu, projektiInDB.aineistoHandledAt, projektiInDB.velho?.tyyppi);
+  assertIsDefined(kayttaja.uid, "Kayttaja.uid oltava määritelty");
+  return await lahetaHyvaksyttavaksi(projektiInDB, tallennettu, versio, kayttaja.uid);
+}
+
+async function lahetaHyvaksyttavaksi(
+  projektiInDB: HyvaksymisEsityksenTiedot,
+  newMuokattavaHyvaksymisEsitys: MuokattavaHyvaksymisEsitys,
+  versio: number,
+  kayttajaUid: string
+): Promise<string> {
+  const { oid } = projektiInDB;
   const tallennettavaMuokattavaHyvaksymisEsitys = {
     ...newMuokattavaHyvaksymisEsitys,
     tila: API.HyvaksymisTila.ODOTTAA_HYVAKSYNTAA,
+    lahetyskohde: API.HyvaksymisEsityksenLahetyskohde.TRAFICOM,
   };
   auditLog.info("Tallenna hyväksymisesitys", { oid, versio, tallennettavaMuokattavaHyvaksymisEsitys });
-  assertIsDefined(kayttaja.uid, "Kayttaja.uid oltava määritelty");
   await projektiDatabase.tallennaMuokattavaHyvaksymisEsitys({
     oid,
     versio,
     muokattavaHyvaksymisEsitys: tallennettavaMuokattavaHyvaksymisEsitys,
-    muokkaaja: kayttaja.uid,
+    muokkaaja: kayttajaUid,
   });
   // Aineistomuutoksia ei voi olla, koska validoimme, että tiedostot ovat valmiita
 
@@ -102,12 +143,24 @@ async function validateCurrent(projektiInDB: HyvaksymisEsityksenTiedot, input: A
   if (input.versio !== projektiInDB.versio) {
     throw new SimultaneousUpdateError("Projektia on päivitetty tietokannassa. Lataa projekti uudelleen.");
   }
-  const context: HyvaksymisEsitysValidationContext = { validationMode: { current: ValidationMode.PUBLISH }, testType: TestType.BACKEND };
+  validateHyvaksymisEsitys(
+    input,
+    projektiInDB.julkaistuHyvaksymisEsitys?.lahetyskohde === API.HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA
+  );
+  // Vaiheen on oltava vähintään NAHTAVILLAOLO_AINEISTOT
+  await validateVaiheOnAktiivinen(projektiInDB);
+}
+
+function validateHyvaksymisEsitys(input: object, vaadiKaksiHyvaksymisEsitysTiedostoa: boolean) {
+  const context: HyvaksymisEsitysValidationContext = {
+    validationMode: { current: ValidationMode.PUBLISH },
+    testType: TestType.BACKEND,
+    submitVariant: { current: "traficom" },
+    vaadiKaksiHyvaksymisEsitysTiedostoa,
+  };
   hyvaksymisEsitysSchema.validateSync(input, {
     context,
   });
-  // Vaiheen on oltava vähintään NAHTAVILLAOLO_AINEISTOT
-  await validateVaiheOnAktiivinen(projektiInDB);
 }
 
 function validateUpcoming(

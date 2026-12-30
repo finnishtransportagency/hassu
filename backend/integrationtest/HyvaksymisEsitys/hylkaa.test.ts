@@ -31,6 +31,7 @@ describe("Hyväksymisesityksen hylkääminen", () => {
     const muokattavaHyvaksymisEsitys = {
       ...TEST_HYVAKSYMISESITYS,
       tila: API.HyvaksymisTila.ODOTTAA_HYVAKSYNTAA,
+      lahetyskohde: API.HyvaksymisEsityksenLahetyskohde.TRAFICOM,
     } as unknown as MuokattavaHyvaksymisEsitys;
     const projektiBefore: Omit<DBProjekti, "kayttoOikeudet"> = {
       oid,
@@ -45,7 +46,12 @@ describe("Hyväksymisesityksen hylkääminen", () => {
     expect(omit(projektiAfter, "paivitetty")).to.eql({
       ...projektiBefore,
       versio: versio + 1,
-      muokattavaHyvaksymisEsitys: { ...muokattavaHyvaksymisEsitys, tila: API.HyvaksymisTila.MUOKKAUS, palautusSyy: syy },
+      muokattavaHyvaksymisEsitys: {
+        ...muokattavaHyvaksymisEsitys,
+        tila: API.HyvaksymisTila.MUOKKAUS,
+        palautusSyy: syy,
+        lahetyskohde: null,
+      },
     });
     expect(projektiAfter?.paivitetty).to.exist;
     await removeProjektiFromDB(oid);

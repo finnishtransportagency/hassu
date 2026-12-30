@@ -60,7 +60,11 @@ type Mutation {
   tallennaJaSiirraTilaa(projekti: TallennaProjektiInput!, tilasiirtyma: TilaSiirtymaInput!): String
   tallennaHyvaksymisesitys(input: TallennaHyvaksymisEsitysInput!): String
   tallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksi(input: TallennaHyvaksymisEsitysInput!): String
+  lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi(input: TilaMuutosInput!): String
+  tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle(input: TallennaHyvaksymisEsitysInput!): String
+  lataaAllekirjoitettuHyvaksymisEsitys(input: LataaAllekirjoitettuHyvaksymisEsitysInput!): String
   palautaHyvaksymisEsitys(input: PalautaInput!): String
+  lahetaHyvaksymisEsitysAllekirjoittajalle(input: TilaMuutosInput!): String
   hyvaksyHyvaksymisEsitys(input: TilaMuutosInput!): String
   avaaHyvaksymisEsityksenMuokkaus(input: TilaMuutosInput!): String
   suljeHyvaksymisEsityksenMuokkaus(input: TilaMuutosInput!): String

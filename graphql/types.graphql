@@ -505,7 +505,9 @@ type HyvaksymisEsitys {
   linkitetynProjektinAineisto: [AineistoNew!]
   maanomistajaluettelo: [LadattuTiedostoNew!]
   vastaanottajat: [SahkopostiVastaanottaja!]
+  allekirjoittajaVastaanottajat: [SahkopostiVastaanottaja!]
   tila: HyvaksymisTila
+  lahetyskohde: HyvaksymisEsityksenLahetyskohde
   palautusSyy: String
   aineistopaketti: String
   hyvaksyja: String
@@ -518,6 +520,7 @@ type HyvaksymisEsityksenTiedot {
   versio: Int!
   status: Status
   hyvaksymisEsitys: HyvaksymisEsitys
+  julkaistunLahetyskohde: HyvaksymisEsityksenLahetyskohde
   muokkauksenVoiAvata: Boolean!
   aineistotValmiit: Boolean!
   vaiheOnAktiivinen: Boolean!
@@ -552,6 +555,11 @@ enum HyvaksymisTila {
   ODOTTAA_HYVAKSYNTAA
   HYVAKSYTTY
   MUOKKAUS
+}
+
+enum HyvaksymisEsityksenLahetyskohde {
+  ALLEKIRJOITTAJA
+  TRAFICOM
 }
 
 type EnnakkoNeuvottelu {

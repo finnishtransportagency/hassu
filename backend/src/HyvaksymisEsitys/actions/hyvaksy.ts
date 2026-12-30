@@ -15,6 +15,7 @@ import {
 } from "../../tiedostot/paths";
 import { deleteFilesUnderSpecifiedVaihe } from "../s3Calls/deleteFiles";
 import { copyFilesFromVaiheToAnother } from "../s3Calls/copyFiles";
+import { poistaTiedostojenPalautuspiste } from "../tiedostojenPalautuspiste";
 import { assertIsDefined } from "../../util/assertions";
 import projektiDatabase, { HyvaksymisEsityksenTiedot } from "../dynamoKutsut";
 import {
@@ -37,6 +38,10 @@ import { uuid } from "hassu-common/util/uuid";
 import { isVaylaAsianhallinta } from "hassu-common/isVaylaAsianhallinta";
 import { getAsiatunnus } from "../../projekti/projektiUtil";
 import { suunnitelmanTilat } from "hassu-common/generated/kasittelynTila";
+import {
+  HYVAKSYMISESITYKSEN_TIEDOSTOJA_VAHINTAAN,
+  HYVAKSYMISESITYKSEN_TIEDOSTOT_PUUTTUVAT,
+} from "hassu-common/schema/hyvaksymisEsitysSchema";
 
 export default async function hyvaksyHyvaksymisEsitys(input: API.TilaMuutosInput): Promise<string> {
   const nykyinenKayttaja = requirePermissionLuku();
@@ -126,6 +131,7 @@ export default async function hyvaksyHyvaksymisEsitys(input: API.TilaMuutosInput
     versio,
     julkaistuHyvaksymisEsitys,
   });
+  await poistaTiedostojenPalautuspiste(oid, projektiInDB.hyvaksymisEsityksenTiedostojenPalautuspiste);
 
   // Lähetä email hyväksymisesityksen laatijalle
   const emailOptions2 = createHyvaksymisesitysHyvaksyttyLaatijalleEmail(projektiInDB);
@@ -174,6 +180,15 @@ async function validate(projektiInDB: HyvaksymisEsityksenTiedot): Promise<API.Ny
   // Projektilla on oltava hyväksymistä odottava hyväksymisesitys
   if (projektiInDB.muokattavaHyvaksymisEsitys?.tila !== API.HyvaksymisTila.ODOTTAA_HYVAKSYNTAA) {
     throw new IllegalArgumentError("Projektilla ei ole hyväksymistä odottavaa hyväksymisesitystä");
+  }
+  if (projektiInDB.muokattavaHyvaksymisEsitys.lahetyskohde === API.HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA) {
+    throw new IllegalArgumentError("Hyväksymisesitys odottaa allekirjoittajan aineistolinkin hyväksyntää");
+  }
+  if (
+    projektiInDB.julkaistuHyvaksymisEsitys?.lahetyskohde === API.HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA &&
+    (projektiInDB.muokattavaHyvaksymisEsitys.hyvaksymisEsitys?.length ?? 0) < HYVAKSYMISESITYKSEN_TIEDOSTOJA_VAHINTAAN
+  ) {
+    throw new IllegalArgumentError(HYVAKSYMISESITYKSEN_TIEDOSTOT_PUUTTUVAT);
   }
   if (!projektiInDB.muokattavaHyvaksymisEsitys.poistumisPaiva) {
     throw new IllegalArgumentError("Hyväksymisesitykseltä puuttuu poistumispäivämäärä");

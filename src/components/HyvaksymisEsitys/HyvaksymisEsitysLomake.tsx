@@ -1,6 +1,12 @@
 // Contains code generated or recommended by Amazon Q
-import { HyvaksymisEsityksenTiedot, HyvaksymisTila, ProjektiTyyppi, SuunnittelustaVastaavaViranomainen } from "@services/api";
-import { useEffect, useMemo } from "react";
+import {
+  HyvaksymisEsityksenLahetyskohde,
+  HyvaksymisEsityksenTiedot,
+  HyvaksymisTila,
+  ProjektiTyyppi,
+  SuunnittelustaVastaavaViranomainen,
+} from "@services/api";
+import { useEffect, useMemo, useRef } from "react";
 import { FormProvider, UseFormProps, useForm } from "react-hook-form";
 import { HyvaksymisEsitysForm, getDefaultValuesForForm } from "./hyvaksymisEsitysFormUtil";
 import Section from "@components/layout/Section2";
@@ -47,13 +53,20 @@ export default function HyvaksymisEsitysLomake({ hyvaksymisEsityksenTiedot }: Re
   const { data: nykyinenKayttaja } = useCurrentUser();
 
   const validationMode = useValidationMode();
+  const submitVariant = useRef<"allekirjoittaja" | "traficom" | undefined>(undefined);
 
   const formOptions: UseFormProps<HyvaksymisEsitysForm, HyvaksymisEsitysValidationContext> = {
     resolver: yupResolver(hyvaksymisEsitysSchema, { abortEarly: false, recursive: true }),
     defaultValues,
     mode: "onChange",
     reValidateMode: "onChange",
-    context: { validationMode, testType: TestType.FRONTEND },
+    context: {
+      validationMode,
+      testType: TestType.FRONTEND,
+      submitVariant,
+      vaadiKaksiHyvaksymisEsitysTiedostoa:
+        hyvaksymisEsityksenTiedot.julkaistunLahetyskohde === HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA,
+    },
   };
 
   const useFormReturn = useForm<HyvaksymisEsitysForm, HyvaksymisEsitysValidationContext>(formOptions);
@@ -92,8 +105,10 @@ export default function HyvaksymisEsitysLomake({ hyvaksymisEsityksenTiedot }: Re
       {hyvaksymisEsityksenTiedot.hyvaksymisEsitys?.hyvaksymisPaiva && (
         <Section noDivider>
           <Notification type={NotificationType.INFO_GREEN}>
-            Hyväksymisesitys on lähetetty vastaanottajalle {formatDate(hyvaksymisEsityksenTiedot.hyvaksymisEsitys.hyvaksymisPaiva)}:{" "}
-            <ExtLink href={url}>{url}</ExtLink>
+            {hyvaksymisEsityksenTiedot.julkaistunLahetyskohde === HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA
+              ? "Aineistolinkin lähettäminen allekirjoittajalle on hyväksytty"
+              : "Hyväksymisesitys on lähetetty vastaanottajalle"}{" "}
+            {formatDate(hyvaksymisEsityksenTiedot.hyvaksymisEsitys.hyvaksymisPaiva)}: <ExtLink href={url}>{url}</ExtLink>
           </Notification>
         </Section>
       )}
@@ -189,12 +204,37 @@ export default function HyvaksymisEsitysLomake({ hyvaksymisEsityksenTiedot }: Re
                 <LinkitetynProjektinAineisto aineistoKategoriat={aineistoKategoriat} />
               </Section>
               <Section>
-                <Vastaanottajat />
-              </Section>
-              <Section>
                 <AineistonEsikatselu />
               </Section>
-              <MuokkausLomakePainikkeet aineistoKategoriat={aineistoKategoriat} hyvaksymisesitys={hyvaksymisEsityksenTiedot} />
+              <Section>
+                <Vastaanottajat variant="allekirjoittaja" />
+                <MuokkausLomakePainikkeet
+                  aineistoKategoriat={aineistoKategoriat}
+                  hyvaksymisesitys={hyvaksymisEsityksenTiedot}
+                  variant="allekirjoittaja"
+                  submitVariant={submitVariant}
+                />
+                <Notification type={NotificationType.INFO_GRAY}>
+                  Linkin lähettäminen allekirjoittajalle lukitsee sisällön lukutilaan, jolloin sisältöä pääsee muokkaamaan vain
+                  projektipäällikön luvalla. Muokkaustila aktivoituu jälleen, kun allekirjoitettu hyväksymisesitys on ladattu{" "}
+                  <ExtLink href="#hyvaksymisesitys-tiedosto" hideIcon target="_self">
+                    Hyväksymisesitys kohtaan
+                  </ExtLink>
+                  .
+                </Notification>
+                <Notification type={NotificationType.INFO_GRAY}>
+                  Hyväksymisesityksen allekirjoittaminen tapahtuu VLS:n ulkopuolella oman organisaatiosi ohjeiden mukaisesti.
+                </Notification>
+              </Section>
+              <Section>
+                <Vastaanottajat variant="traficom" />
+              </Section>
+              <MuokkausLomakePainikkeet
+                aineistoKategoriat={aineistoKategoriat}
+                hyvaksymisesitys={hyvaksymisEsityksenTiedot}
+                variant="traficom"
+                submitVariant={submitVariant}
+              />
             </form>
           </FormProvider>
         )}
