@@ -75,13 +75,36 @@ describe("Hyväksymisesityksen tiedostojen validointi", () => {
       }
     });
 
-    it("vaatii Traficom-vastaanottajan vain Traficom-lähetykselle", () => {
-      expect(() => validate(ValidationMode.PUBLISH, "allekirjoittaja")).not.toThrow();
-      expect(() => validate(ValidationMode.PUBLISH, "allekirjoittaja", null)).not.toThrow();
-      expect(() => validate(ValidationMode.PUBLISH, "allekirjoittaja", [])).not.toThrow();
-      expect(() => validate(ValidationMode.PUBLISH, "traficom")).toThrow();
-      expect(() => validate(ValidationMode.PUBLISH, "traficom", [])).toThrow();
-      expect(() => validate(ValidationMode.PUBLISH, "traficom", [{ sahkoposti: "vastaanottaja@example.com" }])).not.toThrow();
+    it("vaatii kelvollisen Traficom-vastaanottajan molemmille lähetyspyynnöille", () => {
+      for (const variant of ["allekirjoittaja", "traficom"] as const) {
+        expect(() => validate(ValidationMode.PUBLISH, variant)).toThrow();
+        expect(() => validate(ValidationMode.PUBLISH, variant, null)).toThrow();
+        expect(() => validate(ValidationMode.PUBLISH, variant, [])).toThrow();
+        expect(() => validate(ValidationMode.PUBLISH, variant, [{ sahkoposti: "" }])).toThrow();
+        expect(() => validate(ValidationMode.PUBLISH, variant, [{ sahkoposti: "virheellinen" }])).toThrow();
+        expect(() => validate(ValidationMode.PUBLISH, variant, [{ sahkoposti: "vastaanottaja@example.com" }])).not.toThrow();
+      }
+    });
+  });
+
+  describe(`Hyväksymisesityksen laskutustietojen validointi (${testType})`, () => {
+    const laskutustiedot = { ovtTunnus: "ovt", verkkolaskuoperaattorinTunnus: "operaattori", viitetieto: "viite" };
+    const validate = (mode: ValidationMode, variant: "traficom" | "allekirjoittaja", tiedot: typeof laskutustiedot) =>
+      hyvaksymisEsitysSchema.validateSyncAt(
+        "muokattavaHyvaksymisEsitys.laskutustiedot",
+        { muokattavaHyvaksymisEsitys: { laskutustiedot: tiedot } },
+        { context: { testType, submitVariant: { current: variant }, validationMode: { current: mode } } }
+      );
+
+    it("vaatii kaikki laskutustiedot molemmille lähetyspyynnöille, mutta ei luonnokselle", () => {
+      for (const variant of ["allekirjoittaja", "traficom"] as const) {
+        expect(() => validate(ValidationMode.PUBLISH, variant, laskutustiedot)).not.toThrow();
+        for (const kentta of ["ovtTunnus", "verkkolaskuoperaattorinTunnus", "viitetieto"] as const) {
+          const puuttuva = { ...laskutustiedot, [kentta]: "" };
+          expect(() => validate(ValidationMode.PUBLISH, variant, puuttuva)).toThrow();
+          expect(() => validate(ValidationMode.DRAFT, variant, puuttuva)).not.toThrow();
+        }
+      }
     });
   });
 });

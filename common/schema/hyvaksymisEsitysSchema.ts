@@ -43,31 +43,26 @@ export const hyvaksymisEsitysSchema = Yup.object().shape({
         }),
       kiireellinen: Yup.boolean().defined(),
       lisatiedot: Yup.string().defined(),
-      laskutustiedot: Yup.object()
-        .shape({
-          ovtTunnus: Yup.string()
-            .defined("OVT-tunnus on annettava")
-            .when("$validationMode", {
-              is: isValidationModePublish,
-              then: (schema) => schema.required("OVT-tunnus on pakollinen"),
-            }),
-          verkkolaskuoperaattorinTunnus: Yup.string()
-            .defined("Verkkolaskuoperaattorin välittäjätunnus on annettava")
-            .when("$validationMode", {
-              is: isValidationModePublish,
-              then: (schema) => schema.required("Verkkolaskuoperaattorin välittäjätunnus on pakollinen"),
-            }),
-          viitetieto: Yup.string()
-            .defined("Viitetieto on annettava")
-            .when("$validationMode", {
-              is: isValidationModePublish,
-              then: (schema) => schema.required("Viitetieto on pakollinen"),
-            }),
-        })
-        .when("$submitVariant", {
-          is: (submitVariant: { current: string | undefined }) => submitVariant?.current === "allekirjoittaja",
-          then: () => Yup.object().nullable().notRequired().default(undefined),
-        }),
+      laskutustiedot: Yup.object().shape({
+        ovtTunnus: Yup.string()
+          .defined("OVT-tunnus on annettava")
+          .when("$validationMode", {
+            is: isValidationModePublish,
+            then: (schema) => schema.required("OVT-tunnus on pakollinen"),
+          }),
+        verkkolaskuoperaattorinTunnus: Yup.string()
+          .defined("Verkkolaskuoperaattorin välittäjätunnus on annettava")
+          .when("$validationMode", {
+            is: isValidationModePublish,
+            then: (schema) => schema.required("Verkkolaskuoperaattorin välittäjätunnus on pakollinen"),
+          }),
+        viitetieto: Yup.string()
+          .defined("Viitetieto on annettava")
+          .when("$validationMode", {
+            is: isValidationModePublish,
+            then: (schema) => schema.required("Viitetieto on pakollinen"),
+          }),
+      }),
       kuulutuksetJaKutsu: getLadatutTiedostotNewSchema().defined(),
       hyvaksymisEsitys: getLadatutTiedostotNewSchema()
         .defined()
@@ -98,21 +93,13 @@ export const hyvaksymisEsitysSchema = Yup.object().shape({
                 .defined("Sähköposti on annettava")
                 .when("$validationMode", {
                   is: isValidationModePublish,
-                  then: (schema) =>
-                    schema.when("$submitVariant", {
-                      is: (submitVariant: { current: string | undefined }) => submitVariant?.current === "traficom",
-                      then: (s) => s.email("Virheellinen sähköpostiosoite").required("Sähköposti on pakollinen"),
-                    }),
+                  then: (schema) => schema.email("Virheellinen sähköpostiosoite").required("Sähköposti on pakollinen"),
                 }),
             })
             .required()
         )
-        .when(["$submitVariant", "$validationMode"], {
-          is: (submitVariant: { current: string | undefined } | undefined, validationMode: ValidationModeState) =>
-            !isValidationModePublish(validationMode) || submitVariant?.current === "traficom",
-          then: (schema) => schema.min(1).defined(),
-          otherwise: (schema) => schema.nullable().notRequired(),
-        }),
+        .min(1)
+        .defined(),
       allekirjoittajaVastaanottajat: Yup.array()
         .of(
           Yup.object()

@@ -10,7 +10,11 @@ const mockLataa = jest.fn();
 const mockReload = jest.fn();
 const mockSuccess = jest.fn();
 const mockError = jest.fn();
-const mockApi = { lataaAllekirjoitettuHyvaksymisEsitys: mockLataa };
+const mockLahetaTallennettu = jest.fn();
+const mockApi = {
+  lataaAllekirjoitettuHyvaksymisEsitys: mockLataa,
+  lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi: mockLahetaTallennettu,
+};
 
 jest.mock("src/hooks/useKayttoOikeudet", () => ({ __esModule: true, default: () => mockUseKayttoOikeudet() }));
 jest.mock("src/hooks/useApi", () => ({ __esModule: true, default: () => mockApi }));
@@ -101,6 +105,30 @@ function renderLukutila(data: HyvaksymisEsityksenTiedot) {
 describe("Lukutilan hyväksyntäpainikkeet", () => {
   beforeEach(() => {
     mockUseKayttoOikeudet.mockReturnValue({ data: { onProjektipaallikkoTaiVarahenkilo: true } });
+  });
+
+  it("kertoo allekirjoittajalinkin hyväksynnästä erillään Traficom-pyynnöstä", () => {
+    renderLukutila({
+      ...tiedot,
+      julkaistunLahetyskohde: HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA,
+      hyvaksymisEsitys: {
+        ...tiedot.hyvaksymisEsitys!,
+        hyvaksymisPaiva: "2026-01-01",
+        lahetyskohde: HyvaksymisEsityksenLahetyskohde.TRAFICOM,
+      },
+    });
+    expect(screen.getByText(/Aineistolinkin lähettäminen allekirjoittajalle on hyväksytty/)).toBeInTheDocument();
+    expect(screen.queryByText(/Hyväksymisesitys on lähetetty vastaanottajalle/)).not.toBeInTheDocument();
+  });
+
+  it("säilyttää vanhan ilmoituksen Traficom-lähetykselle", () => {
+    renderLukutila({
+      ...tiedot,
+      julkaistunLahetyskohde: HyvaksymisEsityksenLahetyskohde.TRAFICOM,
+      hyvaksymisEsitys: { ...tiedot.hyvaksymisEsitys!, hyvaksymisPaiva: "2026-01-01" },
+    });
+    expect(screen.getByText(/Hyväksymisesitys on lähetetty vastaanottajalle/)).toBeInTheDocument();
+    expect(screen.queryByText(/Aineistolinkin lähettäminen allekirjoittajalle on hyväksytty/)).not.toBeInTheDocument();
   });
 
   describe("Allekirjoitetun esityksen tiedostot lukutilassa", () => {
@@ -276,6 +304,90 @@ describe("Lukutilan hyväksyntäpainikkeet", () => {
     expect(screen.getByRole("button", { name: "Lähetä linkki allekirjoittajalle" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Lähetä hyväksyttäväksi Traficomiin" })).toBeDisabled();
     screen.getAllByRole("button", { name: "Palauta tai muokkaa" }).forEach((button) => expect(button).toBeDisabled());
+  });
+
+  describe("Tallennetun esityksen lähettäminen hyväksyttäväksi", () => {
+    const tiedostot = [
+      { __typename: "LadattuTiedostoNew" as const, uuid: "1", nimi: "esitys.pdf" },
+      { __typename: "LadattuTiedostoNew" as const, uuid: "2", nimi: "liite.pdf" },
+    ];
+    const valmis = {
+      ...tiedot,
+      julkaistunLahetyskohde: HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA,
+      hyvaksymisEsitys: {
+        ...tiedot.hyvaksymisEsitys!,
+        tila: HyvaksymisTila.HYVAKSYTTY,
+        hyvaksymisEsitys: tiedostot,
+        vastaanottajat: [{ __typename: "SahkopostiVastaanottaja" as const, sahkoposti: "vastaanottaja@example.fi" }],
+        laskutustiedot: {
+          __typename: "Laskutustiedot" as const,
+          ovtTunnus: "ovt",
+          verkkolaskuoperaattorinTunnus: "operaattori",
+          viitetieto: "viite",
+        },
+      },
+    };
+
+    beforeEach(() => {
+      jest.clearAllMocks();
+      mockUseKayttoOikeudet.mockReturnValue({ data: { omaaMuokkausOikeuden: true } });
+      mockLahetaTallennettu.mockResolvedValue("test-oid");
+      mockReload.mockResolvedValue(undefined);
+    });
+
+    it("aktivoi pyynnön vasta kahdella tallennetulla tiedostolla", () => {
+      const { rerender } = renderLukutila({ ...valmis, hyvaksymisEsitys: { ...valmis.hyvaksymisEsitys, hyvaksymisEsitys: [] } });
+      const button = screen.getByRole("button", { name: "Lähetä hyväksyttäväksi Traficomiin" });
+      expect(button).toBeDisabled();
+      rerender(
+        <ThemeProvider theme={createTheme()}>
+          <HyvaksymisEsitysLukutila
+            hyvaksymisEsityksenTiedot={{
+              ...valmis,
+              hyvaksymisEsitys: { ...valmis.hyvaksymisEsitys, hyvaksymisEsitys: tiedostot.slice(0, 1) },
+            }}
+          />
+        </ThemeProvider>
+      );
+      expect(button).toBeDisabled();
+      rerender(
+        <ThemeProvider theme={createTheme()}>
+          <HyvaksymisEsitysLukutila hyvaksymisEsityksenTiedot={valmis} />
+        </ThemeProvider>
+      );
+      expect(button).toBeEnabled();
+    });
+
+    it("lähettää vain tallennetun esityksen hyväksyttäväksi", async () => {
+      renderLukutila(valmis);
+      fireEvent.click(screen.getByRole("button", { name: "Lähetä hyväksyttäväksi Traficomiin" }));
+      await waitFor(() => expect(mockLahetaTallennettu).toHaveBeenCalledWith({ oid: "test-oid", versio: 1 }));
+      await waitFor(() => expect(mockSuccess).toHaveBeenCalled());
+      expect(mockReload).toHaveBeenCalled();
+    });
+
+    for (const kentta of ["vastaanottajat", "laskutustiedot"] as const) {
+      it(`ohjaa täydentämään puuttuvat ${kentta}`, () => {
+        renderLukutila({ ...valmis, hyvaksymisEsitys: { ...valmis.hyvaksymisEsitys, [kentta]: null } });
+        fireEvent.click(screen.getByRole("button", { name: "Lähetä hyväksyttäväksi Traficomiin" }));
+        expect(mockLahetaTallennettu).not.toHaveBeenCalled();
+        expect(mockError).toHaveBeenCalledWith(expect.stringContaining("muokkaustilassa"));
+      });
+    }
+
+    it("ei salli lähettämistä ilman muokkausoikeutta", () => {
+      mockUseKayttoOikeudet.mockReturnValue({ data: { omaaMuokkausOikeuden: false } });
+      renderLukutila(valmis);
+      expect(screen.getByRole("button", { name: "Lähetä hyväksyttäväksi Traficomiin" })).toBeDisabled();
+    });
+
+    it("ilmoittaa lähetyksen epäonnistumisesta", async () => {
+      mockLahetaTallennettu.mockRejectedValue(new Error("test"));
+      renderLukutila(valmis);
+      fireEvent.click(screen.getByRole("button", { name: "Lähetä hyväksyttäväksi Traficomiin" }));
+      await waitFor(() => expect(mockError).toHaveBeenCalledWith(expect.stringContaining("Lähettämisen tilaa ei voitu varmistaa")));
+      expect(mockSuccess).not.toHaveBeenCalled();
+    });
   });
 
   it("näyttää painikkeet pois käytöstä käyttäjälle, jolla ei ole hyväksymisoikeutta", () => {

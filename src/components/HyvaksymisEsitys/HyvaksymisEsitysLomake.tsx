@@ -105,8 +105,10 @@ export default function HyvaksymisEsitysLomake({ hyvaksymisEsityksenTiedot }: Re
       {hyvaksymisEsityksenTiedot.hyvaksymisEsitys?.hyvaksymisPaiva && (
         <Section noDivider>
           <Notification type={NotificationType.INFO_GREEN}>
-            Hyväksymisesitys on lähetetty vastaanottajalle {formatDate(hyvaksymisEsityksenTiedot.hyvaksymisEsitys.hyvaksymisPaiva)}:{" "}
-            <ExtLink href={url}>{url}</ExtLink>
+            {hyvaksymisEsityksenTiedot.julkaistunLahetyskohde === HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA
+              ? "Aineistolinkin lähettäminen allekirjoittajalle on hyväksytty"
+              : "Hyväksymisesitys on lähetetty vastaanottajalle"}{" "}
+            {formatDate(hyvaksymisEsityksenTiedot.hyvaksymisEsitys.hyvaksymisPaiva)}: <ExtLink href={url}>{url}</ExtLink>
           </Notification>
         </Section>
       )}

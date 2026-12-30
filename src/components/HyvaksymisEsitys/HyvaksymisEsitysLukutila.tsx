@@ -8,7 +8,12 @@ import {
   SahkopostiVastaanottaja,
 } from "@services/api";
 import { FormProvider, useForm } from "react-hook-form";
-import { HyvaksymisEsitysForm, adaptLadatutTiedostotNewToInput, getDefaultValuesForForm } from "./hyvaksymisEsitysFormUtil";
+import {
+  HyvaksymisEsitysForm,
+  adaptLadatutTiedostotNewToInput,
+  getDefaultValuesForForm,
+  transformHyvaksymisEsitysFormToTallennaHyvaksymisEsitysInput,
+} from "./hyvaksymisEsitysFormUtil";
 import HyvaksymisEsitysTiedosto from "./LomakeComponents/HyvaksymisEsitysTiedosto";
 import useSnackbars from "src/hooks/useSnackbars";
 import useLoadingSpinner from "src/hooks/useLoadingSpinner";
@@ -45,7 +50,15 @@ import DownloadIcon from "@mui/icons-material/Download";
 import AsianhallintaStatusNotification from "./LomakeComponents/AsianhallintaStatusNotification";
 import { projektiOnEpaaktiivinen } from "src/util/statusUtil";
 import log from "loglevel";
-import { HYVAKSYMISESITYKSEN_TIEDOSTOJA_VAHINTAAN, HYVAKSYMISESITYKSEN_TIEDOSTOT_PUUTTUVAT } from "common/schema/hyvaksymisEsitysSchema";
+import {
+  hyvaksymisEsitysSchema,
+  HYVAKSYMISESITYKSEN_TIEDOSTOJA_VAHINTAAN,
+  HYVAKSYMISESITYKSEN_TIEDOSTOT_PUUTTUVAT,
+} from "common/schema/hyvaksymisEsitysSchema";
+import { ValidationMode } from "common/ProjektiValidationContext";
+import { TestType } from "common/schema/common";
+import { ValidationError } from "yup";
+import { Stack } from "@mui/system";
 
 export default function HyvaksymisEsitysLukutila({
   hyvaksymisEsityksenTiedot,
@@ -73,10 +86,45 @@ export default function HyvaksymisEsitysLukutila({
     (hyvaksymisEsitys?.hyvaksymisEsitys?.length ?? 0) < HYVAKSYMISESITYKSEN_TIEDOSTOJA_VAHINTAAN;
   const [expandedAineisto, setExpandedAineisto] = useState<Key[]>([]);
   const api = useApi();
+  const { withLoadingSpinner } = useLoadingSpinner();
+  const { showSuccessMessage, showErrorMessage } = useSnackbars();
   const avaaMuokkaus = useSpinnerAndSuccessMessage(async () => {
     await api.avaaHyvaksymisEsityksenMuokkaus({ oid, versio });
     await reloadData();
   }, "Muokkauksen avaaminen onnistui");
+
+  const lahetaTallennettuHyvaksyttavaksi = () => {
+    const formData = getDefaultValuesForForm(hyvaksymisEsityksenTiedot);
+    formData.muokattavaHyvaksymisEsitys.vastaanottajat = hyvaksymisEsitys?.vastaanottajat?.map(({ sahkoposti }) => ({ sahkoposti })) ?? [];
+    try {
+      hyvaksymisEsitysSchema.validateSync(transformHyvaksymisEsitysFormToTallennaHyvaksymisEsitysInput(formData), {
+        context: {
+          validationMode: { current: ValidationMode.PUBLISH },
+          testType: TestType.BACKEND,
+          submitVariant: { current: "traficom" },
+          vaadiKaksiHyvaksymisEsitysTiedostoa: true,
+        },
+      });
+    } catch (error) {
+      if (!(error instanceof ValidationError)) {
+        throw error;
+      }
+      showErrorMessage("Korjaa Traficom-lähetyksen puuttuvat tai virheelliset tiedot muokkaustilassa ennen hyväksyttäväksi lähettämistä.");
+      return;
+    }
+    void withLoadingSpinner(
+      (async () => {
+        try {
+          await api.lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi({ oid, versio });
+          await reloadData();
+          showSuccessMessage("Hyväksymisesitys lähetettiin projektipäällikölle hyväksyttäväksi.");
+        } catch (error) {
+          log.error("Hyväksymisesityksen lähettäminen hyväksyttäväksi epäonnistui", error);
+          showErrorMessage("Lähettämisen tilaa ei voitu varmistaa. Lataa sivu uudelleen ja tarkista tilanne ennen uutta yritystä.");
+        }
+      })()
+    );
+  };
 
   const { t } = useTranslation("common");
 
@@ -131,8 +179,10 @@ export default function HyvaksymisEsitysLukutila({
       {projektiOnAktiivinen && hyvaksymisEsitys?.hyvaksymisPaiva && (
         <Section noDivider>
           <Notification type={NotificationType.INFO_GREEN}>
-            Hyväksymisesitys on lähetetty vastaanottajalle {formatDate(hyvaksymisEsitys.hyvaksymisPaiva)}:{" "}
-            <ExtLink href={url}>{url}</ExtLink>
+            {hyvaksymisEsityksenTiedot.julkaistunLahetyskohde === HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA
+              ? "Aineistolinkin lähettäminen allekirjoittajalle on hyväksytty"
+              : "Hyväksymisesitys on lähetetty vastaanottajalle"}{" "}
+            {formatDate(hyvaksymisEsitys.hyvaksymisPaiva)}: <ExtLink href={url}>{url}</ExtLink>
           </Notification>
         </Section>
       )}
@@ -445,7 +495,22 @@ export default function HyvaksymisEsitysLukutila({
           <SectionContent>
             <IlmoituksenVastaanottajatTable vastaanottajat={hyvaksymisEsitys?.vastaanottajat ?? []} />
           </SectionContent>
-          {naytaHyvaksyntaPainikkeet && (
+          {naytaHyvaksyntaPainikkeet && allekirjoittajanLinkkiHyvaksytty ? (
+            <Section noDivider>
+              {hyvaksymisEsitysTiedostojaPuuttuu && <p>{HYVAKSYMISESITYKSEN_TIEDOSTOT_PUUTTUVAT}</p>}
+              <Stack direction={["column", "column", "row"]} justifyContent={[undefined, undefined, "flex-end"]}>
+                <Button
+                  type="button"
+                  id="send_saved_for_acceptance"
+                  primary
+                  disabled={!nykyinenKayttaja?.omaaMuokkausOikeuden || hyvaksymisEsitysTiedostojaPuuttuu}
+                  onClick={lahetaTallennettuHyvaksyttavaksi}
+                >
+                  Lähetä hyväksyttäväksi Traficomiin
+                </Button>
+              </Stack>
+            </Section>
+          ) : naytaHyvaksyntaPainikkeet ? (
             <>
               {odottaaTraficominHyvaksyntaa && hyvaksymisEsitysTiedostojaPuuttuu && <p>{HYVAKSYMISESITYKSEN_TIEDOSTOT_PUUTTUVAT}</p>}
               <HyvaksyTaiPalautaPainikkeet
@@ -459,7 +524,7 @@ export default function HyvaksymisEsitysLukutila({
                 onHyvaksyntavuorossa={odottaaTraficominHyvaksyntaa && !!nykyinenKayttaja?.onProjektipaallikkoTaiVarahenkilo}
               />
             </>
-          )}
+          ) : null}
         </Section>
       )}
     </ProjektiPageLayout>

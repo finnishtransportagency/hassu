@@ -123,7 +123,7 @@ export enum OperationType {
   Query,
 }
 
-export type OperationName = keyof typeof queries | keyof typeof mutations;
+export type OperationName = keyof typeof queries | keyof typeof mutations | "lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi";
 
 export type OperationConfig = {
   name: OperationName;
@@ -163,6 +163,14 @@ export const apiConfig: ApiConfig = {
     name: "tallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksi",
     operationType: OperationType.Mutation,
     graphql: mutations.tallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksi,
+    isYllapitoOperation: true,
+  },
+  lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi: {
+    name: "lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi",
+    operationType: OperationType.Mutation,
+    graphql: `mutation LahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi($input: TilaMuutosInput!) {
+      lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi(input: $input)
+    }`,
     isYllapitoOperation: true,
   },
   tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle: {
@@ -566,6 +574,10 @@ export abstract class AbstractApi {
     return await this.callYllapitoAPI(apiConfig.tallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksi, {
       input,
     } as TallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksiMutationVariables);
+  }
+
+  async lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi(input: TilaMuutosInput): Promise<string> {
+    return await this.callYllapitoAPI(apiConfig.lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi, { input });
   }
 
   async tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle(input: TallennaHyvaksymisEsitysInput): Promise<string> {

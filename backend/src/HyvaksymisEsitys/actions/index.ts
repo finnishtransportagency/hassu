@@ -1,5 +1,7 @@
 import tallennaHyvaksymisEsitys from "./tallenna";
-import tallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksi from "./tallennaJaLahetaHyvaksyttavaksi";
+import tallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksi, {
+  lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi,
+} from "./tallennaJaLahetaHyvaksyttavaksi";
 import tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle from "./tallennaJaLahetaAllekirjoittajalle";
 import lahetaHyvaksymisEsitysAllekirjoittajalle from "./lahetaAllekirjoittajalle";
 import lataaAllekirjoitettuHyvaksymisEsitys from "./lataaAllekirjoitettuHyvaksymisEsitys";
@@ -14,6 +16,7 @@ import haeHyvaksymisEsityksenTiedot from "./haeTiedot";
 export {
   tallennaHyvaksymisEsitys,
   tallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksi,
+  lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi,
   tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle,
   lahetaHyvaksymisEsitysAllekirjoittajalle,
   lataaAllekirjoitettuHyvaksymisEsitys,

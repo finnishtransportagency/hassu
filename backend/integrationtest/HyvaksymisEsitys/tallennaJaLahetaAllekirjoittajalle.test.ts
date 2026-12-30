@@ -16,6 +16,7 @@ import {
   palautaHyvaksymisEsitys,
   tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle,
   tallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksi,
+  lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi,
 } from "../../src/HyvaksymisEsitys/actions";
 import { TEST_HYVAKSYMISESITYS_INPUT_NO_TIEDOSTO } from "./TEST_HYVAKSYMISESITYS_INPUT";
 import * as API from "hassu-common/graphql/apiModel";
@@ -75,11 +76,8 @@ const getProjektiBase: () => DeepReadonly<DBProjekti> = () => ({
   },
 });
 
-// Allekirjoittaja-inputissa ei tarvita laskutustietoja eikä vastaanottajia, mutta allekirjoittajaVastaanottajat vaaditaan
 const allekirjoittajaInput = {
   ...TEST_HYVAKSYMISESITYS_INPUT_NO_TIEDOSTO,
-  laskutustiedot: undefined,
-  vastaanottajat: undefined,
   allekirjoittajaVastaanottajat: [{ sahkoposti: "allekirjoittaja@sahkoposti.fi" }],
 };
 
@@ -121,6 +119,195 @@ describe("Hyväksymisesityksen tallentaminen ja allekirjoittajalle lähettämine
   after(() => {
     sinon.reset();
     sinon.restore();
+  });
+
+  describe("Tallennetun esityksen lähettäminen lukutilasta", () => {
+    const getValmisProjekti = (): DeepReadonly<DBProjekti> => ({
+      ...getProjektiBase(),
+      julkaistuHyvaksymisEsitys: {
+        ...TEST_HYVAKSYMISESITYS,
+        poistumisPaiva: "2033-01-01",
+        hyvaksymisPaiva: "2026-01-01",
+        lisatiedot: "Julkaistut tiedot",
+        lahetyskohde: API.HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA,
+      },
+      muokattavaHyvaksymisEsitys: {
+        ...TEST_HYVAKSYMISESITYS,
+        tila: API.HyvaksymisTila.HYVAKSYTTY,
+        lisatiedot: "Ei näytetä lukutilassa",
+        hyvaksymisEsitys: [
+          ...(TEST_HYVAKSYMISESITYS.hyvaksymisEsitys ?? []),
+          { uuid: "liite", nimi: "liite.pdf", lisatty: "2022-01-02T02:00:00+02:00" },
+        ],
+      },
+      aineistoHandledAt: "2022-01-02T03:00:00+02:00",
+    });
+
+    it("lähettää lukutilassa näytetyt tiedot projektipäällikön hyväksyttäväksi", async () => {
+      userFixture.loginAs(muokkaaja);
+      await insertProjektiToDB(getValmisProjekti());
+      await lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi({ oid, versio: 2 });
+      const projekti = await getProjektiFromDB(oid);
+      expect(projekti?.muokattavaHyvaksymisEsitys).to.include({
+        tila: API.HyvaksymisTila.ODOTTAA_HYVAKSYNTAA,
+        lahetyskohde: API.HyvaksymisEsityksenLahetyskohde.TRAFICOM,
+        lisatiedot: "Julkaistut tiedot",
+      });
+      expect(projekti?.muokattavaHyvaksymisEsitys?.hyvaksymisEsitys).to.have.length(2);
+      expect(projekti?.julkaistuHyvaksymisEsitys?.lahetyskohde).to.equal(API.HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA);
+      expect(emailStub?.firstCall.firstArg.to).to.eql(["pekka.projari@vayla.fi"]);
+      expect(turvapostiStub?.called).to.equal(false);
+    });
+
+    for (const tiedostoja of [0, 1]) {
+      it(`ei lähetä, jos tiedostoja on ${tiedostoja}`, async () => {
+        userFixture.loginAs(muokkaaja);
+        const projekti = getValmisProjekti();
+        await insertProjektiToDB({
+          ...projekti,
+          muokattavaHyvaksymisEsitys: {
+            ...projekti.muokattavaHyvaksymisEsitys!,
+            hyvaksymisEsitys: projekti.muokattavaHyvaksymisEsitys?.hyvaksymisEsitys?.slice(0, tiedostoja),
+          },
+        });
+        await expect(lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi({ oid, versio: 2 })).to.be.rejectedWith(ValidationError);
+        expect((await getProjektiFromDB(oid))?.muokattavaHyvaksymisEsitys?.tila).to.equal(API.HyvaksymisTila.HYVAKSYTTY);
+      });
+    }
+
+    for (const kentta of ["vastaanottajat", "laskutustiedot"] as const) {
+      it(`ei lähetä ilman tallennettuja tietoja: ${kentta}`, async () => {
+        userFixture.loginAs(muokkaaja);
+        const projekti = getValmisProjekti();
+        await insertProjektiToDB({
+          ...projekti,
+          julkaistuHyvaksymisEsitys: { ...projekti.julkaistuHyvaksymisEsitys!, [kentta]: null },
+        });
+        await expect(lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi({ oid, versio: 2 })).to.be.rejectedWith(ValidationError);
+        expect((await getProjektiFromDB(oid))?.muokattavaHyvaksymisEsitys?.tila).to.equal(API.HyvaksymisTila.HYVAKSYTTY);
+      });
+    }
+
+    it("ei salli lähetystä ilman muokkausoikeutta", async () => {
+      userFixture.loginAs(muokkaaja);
+      await insertProjektiToDB({ ...getValmisProjekti(), kayttoOikeudet: [projariAsVaylaDBUser] });
+      await expect(lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi({ oid, versio: 2 })).to.be.rejectedWith(IllegalAccessError);
+    });
+
+    it("ei salli lähetystä vanhalla versiolla tai väärästä tilasta", async () => {
+      userFixture.loginAs(muokkaaja);
+      const projekti = getValmisProjekti();
+      await insertProjektiToDB(projekti);
+      await expect(lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi({ oid, versio: 1 })).to.be.rejectedWith(SimultaneousUpdateError);
+      await insertProjektiToDB({
+        ...projekti,
+        muokattavaHyvaksymisEsitys: { ...projekti.muokattavaHyvaksymisEsitys!, tila: API.HyvaksymisTila.ODOTTAA_HYVAKSYNTAA },
+      });
+      await expect(lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi({ oid, versio: 2 })).to.be.rejectedWith(IllegalArgumentError);
+    });
+
+    it("ei salli lukutilalähetystä, jos julkaistu esitys ei ole allekirjoittajalle", async () => {
+      userFixture.loginAs(muokkaaja);
+      const projekti = getValmisProjekti();
+      await insertProjektiToDB({
+        ...projekti,
+        julkaistuHyvaksymisEsitys: {
+          ...projekti.julkaistuHyvaksymisEsitys!,
+          lahetyskohde: API.HyvaksymisEsityksenLahetyskohde.TRAFICOM,
+        },
+      });
+      await expect(lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi({ oid, versio: 2 })).to.be.rejectedWith(IllegalArgumentError);
+    });
+
+    it("säilyttää suoran Traficom-polun ilman allekirjoittajajulkaisua", async () => {
+      userFixture.loginAs(muokkaaja);
+      await insertProjektiToDB({
+        ...getProjektiBase(),
+        muokattavaHyvaksymisEsitys: { ...TEST_HYVAKSYMISESITYS, tila: API.HyvaksymisTila.MUOKKAUS },
+        aineistoHandledAt: "2022-01-02T03:00:00+02:00",
+      });
+      await tallennaHyvaksymisEsitysJaLahetaHyvaksyttavaksi({
+        oid,
+        versio: 2,
+        muokattavaHyvaksymisEsitys: TEST_HYVAKSYMISESITYS_INPUT_NO_TIEDOSTO,
+      });
+      const projekti = await getProjektiFromDB(oid);
+      expect(projekti?.muokattavaHyvaksymisEsitys).to.include({
+        tila: API.HyvaksymisTila.ODOTTAA_HYVAKSYNTAA,
+        lahetyskohde: API.HyvaksymisEsityksenLahetyskohde.TRAFICOM,
+      });
+      expect(projekti?.muokattavaHyvaksymisEsitys?.hyvaksymisEsitys).to.have.length(1);
+    });
+  });
+
+  it("lähettää tiedostot lukutilasta ensin projektipäällikön hyväksyttäväksi ja vasta sitten Traficomiin", async () => {
+    userFixture.loginAs(muokkaaja);
+    await insertProjektiToDB({
+      ...getProjektiBase(),
+      salt: "test-salt",
+      muokattavaHyvaksymisEsitys: { ...TEST_HYVAKSYMISESITYS, tila: API.HyvaksymisTila.MUOKKAUS },
+      aineistoHandledAt: "2022-01-02T03:00:00+02:00",
+    });
+    await Promise.all(
+      TEST_HYVAKSYMISESITYS_FILES.map(({ path }) =>
+        insertYllapitoFileToS3(`yllapito/tiedostot/projekti/${oid}/muokattava_hyvaksymisesitys/${path}`)
+      )
+    );
+    await tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle({
+      oid,
+      versio: 2,
+      muokattavaHyvaksymisEsitys: {
+        ...TEST_HYVAKSYMISESITYS_INPUT_NO_TIEDOSTO,
+        allekirjoittajaVastaanottajat: [{ sahkoposti: "allekirjoittaja@sahkoposti.fi" }],
+      },
+    });
+    userFixture.loginAs(projari);
+    turvapostiStub?.onFirstCall().resolves({
+      accepted: ["allekirjoittaja@sahkoposti.fi.sec"],
+      rejected: [],
+      pending: [],
+      messageId: "signer-message",
+      envelope: { from: "test@example.com", to: ["allekirjoittaja@sahkoposti.fi"] },
+      response: "OK",
+      envelopeTime: 0,
+      messageTime: 0,
+      messageSize: 0,
+    });
+    await lahetaHyvaksymisEsitysAllekirjoittajalle({ oid, versio: 3 });
+    await getS3Client().send(new PutObjectCommand({ Bucket: config.uploadBucketName, Key: signedFileKey, Body: "signed" }));
+    await getS3Client().send(new PutObjectCommand({ Bucket: config.uploadBucketName, Key: signedAttachmentKey, Body: "attachment" }));
+    userFixture.loginAs(muokkaaja);
+    await lataaAllekirjoitettuHyvaksymisEsitys({
+      oid,
+      versio: 4,
+      hyvaksymisEsitys: [
+        { uuid: "signed-file", nimi: "allekirjoitettu.pdf", tiedosto: signedFileKey },
+        { uuid: "signed-attachment", nimi: "liite.pdf", tiedosto: signedAttachmentKey },
+      ],
+    });
+    await lahetaTallennettuHyvaksymisEsitysHyvaksyttavaksi({ oid, versio: 5 });
+    const odottaa = await getProjektiFromDB(oid);
+    expect(odottaa?.muokattavaHyvaksymisEsitys?.tila).to.equal(API.HyvaksymisTila.ODOTTAA_HYVAKSYNTAA);
+    expect(odottaa?.julkaistuHyvaksymisEsitys?.lahetyskohde).to.equal(API.HyvaksymisEsityksenLahetyskohde.ALLEKIRJOITTAJA);
+    expect(turvapostiStub?.calledOnce).to.equal(true);
+    userFixture.loginAs(projari);
+    turvapostiStub?.onSecondCall().resolves({
+      accepted: ["vastaanottaja@sahkoposti.fi.sec"],
+      rejected: [],
+      pending: [],
+      messageId: "traficom-message",
+      envelope: { from: "test@example.com", to: ["vastaanottaja@sahkoposti.fi"] },
+      response: "OK",
+      envelopeTime: 0,
+      messageTime: 0,
+      messageSize: 0,
+    });
+    const asianhallintaStub = sinon.stub(asianhallintaService, "saveAndEnqueueSynchronization").resolves();
+    await hyvaksyHyvaksymisEsitys({ oid, versio: 6 });
+    expect((await getProjektiFromDB(oid))?.julkaistuHyvaksymisEsitys?.lahetyskohde).to.equal(API.HyvaksymisEsityksenLahetyskohde.TRAFICOM);
+    expect(turvapostiStub?.secondCall.firstArg.attachments).to.have.length(2);
+    expect(turvapostiStub?.secondCall.firstArg.attachments).not.to.include(undefined);
+    asianhallintaStub.restore();
   });
 
   it("päivittää muokattavan hyväksymisesityksen tilan ODOTTAA_HYVAKSYNTAA", async () => {
@@ -209,7 +396,7 @@ describe("Hyväksymisesityksen tallentaminen ja allekirjoittajalle lähettämine
     await expect(kutsu).to.eventually.be.rejectedWith(ValidationError, "Virheellinen sähköpostiosoite");
   });
 
-  it("onnistuu ilman laskutustietoja", async () => {
+  it("ei lähetä allekirjoittajalle ilman Traficom-lähetyksen laskutustietoja ja vastaanottajaa", async () => {
     userFixture.loginAsAdmin();
     const projektiBefore: DeepReadonly<DBProjekti> = {
       ...getProjektiBase(),
@@ -217,12 +404,27 @@ describe("Hyväksymisesityksen tallentaminen ja allekirjoittajalle lähettämine
       aineistoHandledAt: "2022-01-02T03:00:00+02:00",
     };
     await insertProjektiToDB(projektiBefore);
-    const kutsu = tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle({
-      oid,
-      versio: 2,
-      muokattavaHyvaksymisEsitys: { ...allekirjoittajaInput, laskutustiedot: undefined },
-    });
-    await expect(kutsu).to.eventually.be.fulfilled;
+    for (const muutos of [
+      { laskutustiedot: undefined },
+      { laskutustiedot: { ...allekirjoittajaInput.laskutustiedot!, ovtTunnus: "" } },
+      { laskutustiedot: { ...allekirjoittajaInput.laskutustiedot!, verkkolaskuoperaattorinTunnus: "" } },
+      { laskutustiedot: { ...allekirjoittajaInput.laskutustiedot!, viitetieto: "" } },
+      { vastaanottajat: undefined },
+      { vastaanottajat: [] },
+      { vastaanottajat: [{ sahkoposti: "virheellinen" }] },
+    ]) {
+      await expect(
+        tallennaHyvaksymisEsitysJaLahetaAllekirjoittajalle({
+          oid,
+          versio: 2,
+          muokattavaHyvaksymisEsitys: { ...allekirjoittajaInput, ...muutos },
+        })
+      ).to.be.rejectedWith(ValidationError);
+    }
+    const projekti = await getProjektiFromDB(oid);
+    expect(projekti?.versio).to.equal(2);
+    expect(projekti?.muokattavaHyvaksymisEsitys?.tila).to.equal(API.HyvaksymisTila.MUOKKAUS);
+    expect(emailStub?.called).to.equal(false);
   });
 
   it("palauttaa muokkauksen alkaessa tallennetut tiedostot myös luonnoksen muuttamisen jälkeen", async () => {
