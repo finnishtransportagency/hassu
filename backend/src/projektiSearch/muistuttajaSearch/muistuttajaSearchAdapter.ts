@@ -20,6 +20,7 @@ export type MuistuttajaDocument = Pick<
   | "sahkoposti"
   | "kaytossa"
   | "kiinteistotunnus"
+  | "userCreated"
 > & {
   maa: string | null;
   hasTunnus: boolean;
@@ -46,6 +47,7 @@ export function adaptMuistuttajaToIndex({
   lahetykset,
   henkilotunnus,
   kiinteistotunnus,
+  userCreated,
 }: DBMuistuttaja): MuistuttajaDocument {
   const viimeisinLahetys = lahetykset?.sort((a, b) => b.lahetysaika.localeCompare(a.lahetysaika))[0];
   return {
@@ -62,11 +64,36 @@ export function adaptMuistuttajaToIndex({
     sahkoposti,
     suomifiLahetys,
     kaytossa,
+    userCreated,
     hasTunnus: !!henkilotunnus,
     viimeisinLahetysaika: viimeisinLahetys?.lahetysaika ?? null,
     viimeisinTila: viimeisinLahetys?.tila ?? null,
     viimeisinLahetysTapa: viimeisinLahetys?.lahetysTapa ?? null,
     kiinteistotunnus,
+  };
+}
+
+export function adaptDBMuistuttajaToApi(m: DBMuistuttaja): API.Muistuttaja {
+  const viimeisinLahetys = m.lahetykset?.sort((a, b) => b.lahetysaika.localeCompare(a.lahetysaika))[0];
+  return {
+    __typename: "Muistuttaja",
+    id: m.id,
+    jakeluosoite: m.lahiosoite,
+    nimi: m.nimi ? m.nimi : [m.etunimi, m.sukunimi].filter((n) => !!n).join(" ") || undefined,
+    postinumero: m.postinumero,
+    paikkakunta: m.postitoimipaikka,
+    maa: m.maakoodi ? getLocalizedCountryName("fi", m.maakoodi) : undefined,
+    maakoodi: m.maakoodi,
+    lisatty: m.lisatty,
+    tiedotustapa: m.tiedotustapa,
+    paivitetty: m.paivitetty,
+    sahkoposti: m.sahkoposti,
+    hasTunnus: !!m.henkilotunnus,
+    viimeisinLahetysaika: viimeisinLahetys?.lahetysaika ?? null,
+    viimeisinTila: viimeisinLahetys?.tila ?? null,
+    viimeisinLahetysTapa: viimeisinLahetys?.lahetysTapa ?? null,
+    kiinteistotunnus: m.kiinteistotunnus,
+    userCreated: m.userCreated,
   };
 }
 
@@ -113,6 +140,7 @@ function mapHitToApiMuistuttaja(hit: MuistuttajaDocumentHit) {
     viimeisinTila: hit._source.viimeisinTila,
     viimeisinLahetysTapa: hit._source.viimeisinLahetysTapa,
     kiinteistotunnus: hit._source.kiinteistotunnus,
+    userCreated: hit._source.userCreated,
   };
   return dokumentti;
 }

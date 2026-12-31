@@ -41,6 +41,7 @@ export type DBMuistuttaja = {
   suomifiLahetys?: boolean;
   kaytossa?: boolean;
   kiinteistotunnus?: string | null;
+  userCreated?: boolean;
 };
 
 export type MuistuttajaKey = {
