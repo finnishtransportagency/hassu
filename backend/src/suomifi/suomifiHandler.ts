@@ -745,9 +745,13 @@ function isOmistajanTiedotOk(kohde: DBOmistaja): boolean {
   return (!!kohde.nimi || (!!kohde.etunimet && !!kohde.sukunimi)) && !!kohde.jakeluosoite && !!kohde.paikkakunta && !!kohde.postinumero;
 }
 
+// REST-rajapinta tukee pelkän paperikirjeen lähettämistä pelkällä osoitteella ilman hetua
 function isMuistuttujanTiedotOk(kohde: DBMuistuttaja): boolean {
   return (
-    !!kohde.henkilotunnus && !!kohde.etunimi && !!kohde.sukunimi && !!kohde.lahiosoite && !!kohde.postitoimipaikka && !!kohde.postinumero
+    (!!kohde.henkilotunnus || !!(kohde.etunimi && kohde.sukunimi) || !!kohde.nimi) &&
+    !!kohde.lahiosoite &&
+    !!kohde.postitoimipaikka &&
+    !!kohde.postinumero
   );
 }
 
@@ -813,21 +817,27 @@ async function handleMuistuttaja({
   if (tyyppi === undefined) {
     await lahetaViesti(muistuttaja, kohde.projekti);
   } else if (isMuistuttujanTiedotOk(muistuttaja)) {
-    const client = await getClient();
-    const asiakasResponse = await client.haeAsiakas(muistuttaja.henkilotunnus!, "SSN");
-    const asiakas = asiakasResponse.HaeAsiakkaitaResult?.Asiakkaat?.Asiakas?.find(
-      (a) => a.attributes.AsiakasTunnus === muistuttaja.henkilotunnus
-    );
-    const lahetysTapa = asiakas?.Tila === 300 ? LahetysTapa.VIESTI : LahetysTapa.KIRJE;
+    let lahetysTapa: LahetysTapa;
+    if (muistuttaja.henkilotunnus) {
+      const client = await getClient();
+      const asiakasResponse = await client.haeAsiakas(muistuttaja.henkilotunnus, "SSN");
+      const asiakas = asiakasResponse.HaeAsiakkaitaResult?.Asiakkaat?.Asiakas?.find(
+        (a) => a.attributes.AsiakasTunnus === muistuttaja.henkilotunnus
+      );
+      lahetysTapa = asiakas?.Tila === 300 ? LahetysTapa.VIESTI : LahetysTapa.KIRJE;
+    } else {
+      lahetysTapa = LahetysTapa.KIRJE;
+    }
+    const nimi = muistuttaja.nimi ?? (muistuttaja.etunimi && muistuttaja.sukunimi ? `${muistuttaja.etunimi} ${muistuttaja.sukunimi}` : undefined);
     await lahetaPdfViesti({
       projektiFromDB: kohde.projekti,
       kohde: {
         id: muistuttaja.id,
-        nimi: `${muistuttaja.etunimi} ${muistuttaja.sukunimi}`,
+        nimi: nimi!,
         lahiosoite: muistuttaja.lahiosoite!,
         postinumero: muistuttaja.postinumero!,
         postitoimipaikka: muistuttaja.postitoimipaikka!,
-        hetu: muistuttaja.henkilotunnus!,
+        hetu: muistuttaja.henkilotunnus ?? undefined,
         maakoodi: muistuttaja.maakoodi ? muistuttaja.maakoodi : "FI",
       },
       omistaja: false,
@@ -1025,13 +1035,14 @@ async function paivitaMapMuistuttajilla(projektiFromDB: DBProjekti, tiedotettava
   dbMuistuttajat
     .filter((m) => m.suomifiLahetys)
     .forEach((muistuttaja) => {
+      // Muistuttajat ilman hetua käsitellään omalla avaimellaan (ei duplikaattitarkistusta)
+      const avain = muistuttaja.henkilotunnus ?? muistuttaja.id;
       if (!muistuttaja.henkilotunnus) {
-        log.warn("Suomi.fi tiedotettavalla ei ole henkilötunnusta tiedottamiseen. Tiedotusta ei pystytä tekemään.", { id: muistuttaja.id });
-        return;
+        log.info("Suomi.fi tiedotettavalla ei ole henkilötunnusta, lähetetään pelkkä paperikirje", { id: muistuttaja.id });
       }
       const tiedotettavanRivit =
-        tiedotettavaMap.get(muistuttaja.henkilotunnus) ??
-        tiedotettavaMap.set(muistuttaja.henkilotunnus, { kiinteistonOmistajaIds: [], muistuttajaIds: [] }).get(muistuttaja.henkilotunnus)!;
+        tiedotettavaMap.get(avain) ??
+        tiedotettavaMap.set(avain, { kiinteistonOmistajaIds: [], muistuttajaIds: [] }).get(avain)!;
       tiedotettavanRivit.muistuttajaIds.push(muistuttaja.id);
     });
 }
