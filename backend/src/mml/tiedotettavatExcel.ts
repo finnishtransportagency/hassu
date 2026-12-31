@@ -312,7 +312,7 @@ async function haeMuistuttajat(oid: string): Promise<Rivi[]> {
         tiedotustapa: m.suomifiLahetys
           ? getTiedotustapa(m.suomifiLahetys, m.lahetykset)
           : m.tiedotustapa || TIEDOTUSTAPA_TEKSTIT.eiTiedossa,
-        suomifiLahetys: !!m.henkilotunnus,
+        suomifiLahetys: m.suomifiLahetys,
         lahetysaika: getLahetysaika(m.lahetykset),
         sahkoposti: m.sahkoposti ?? undefined,
       };
