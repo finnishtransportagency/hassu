@@ -97,6 +97,15 @@ export async function testMuokkaaAineistojaHyvaksymisPaatosVaihe(
   schedulerMock: SchedulerMock,
   eventSqsClientMock: EventSqsClientMock
 ): Promise<Projekti> {
+  // Draft is cleared after approval — assert it is null before opening muokkaus
+  expect(projekti.hyvaksymisPaatosVaihe, "hyvaksymisPaatosVaihe draft should be null before avaaAineistoMuokkaus").to.be.undefined;
+
+  // Open aineistomuokkaus — this restores the draft from the latest julkaisu via ensureVaiheExists
+  await api.siirraTila({ oid: projekti.oid, tyyppi: TilasiirtymaTyyppi.HYVAKSYMISPAATOSVAIHE, toiminto: TilasiirtymaToiminto.AVAA_AINEISTOMUOKKAUS });
+  projekti = await loadProjektiFromDatabase(projekti.oid, Status.HYVAKSYTTY);
+  expect(projekti.hyvaksymisPaatosVaihe, "hyvaksymisPaatosVaihe draft should be restored after avaaAineistoMuokkaus").to.not.be.undefined;
+  expect(projekti.hyvaksymisPaatosVaihe?.aineistoMuokkaus, "aineistoMuokkaus should be set after avaaAineistoMuokkaus").to.not.be.null;
+
   const uudetAineistot = velhoToimeksiannot
     .reduce((documents, toimeksianto) => {
       toimeksianto.aineistot
@@ -208,8 +217,9 @@ export async function testHyvaksymisPaatosVaiheAineistoMuokkausApproval(
     toiminto: TilasiirtymaToiminto.HYVAKSY,
   });
   const projekti = await loadProjektiFromDatabase(oid, Status.HYVAKSYTTY);
+  // Draft is cleared after approval — hyvaksymisPaatosVaihe must be undefined in the API response
+  expect(projekti.hyvaksymisPaatosVaihe, "hyvaksymisPaatosVaihe draft should be cleared after aineistomuokkaus approval").to.be.undefined;
   expectToMatchSnapshot("testHyvaksymisPaatosVaiheAfterAineistoMuokkausApproval", {
-    hyvaksymisPaatosVaihe: cleanupHyvaksymisPaatosVaiheTimestamps(projekti.hyvaksymisPaatosVaihe!),
     hyvaksymisPaatosVaiheJulkaisu: cleanupHyvaksymisPaatosVaiheTimestamps(projekti.hyvaksymisPaatosVaiheJulkaisu!),
   });
 
@@ -219,7 +229,8 @@ export async function testHyvaksymisPaatosVaiheAineistoMuokkausApproval(
   expect(dbProjekti?.hyvaksymisPaatosVaiheJulkaisut?.length).to.eql(2);
   expect(dbProjekti?.hyvaksymisPaatosVaiheJulkaisut?.[1].tila).to.eql(KuulutusJulkaisuTila.HYVAKSYTTY);
   expect(dbProjekti?.hyvaksymisPaatosVaiheJulkaisut?.[1].aineistoMuokkaus).to.not.be.null;
-  expect(dbProjekti?.hyvaksymisPaatosVaihe?.aineistoMuokkaus).to.be.null;
+  // Draft is cleared after approval — hyvaksymisPaatosVaihe is undefined, not null
+  expect(dbProjekti?.hyvaksymisPaatosVaihe, "hyvaksymisPaatosVaihe draft should be undefined after approval").to.be.undefined;
   await testPublicAccessToProjekti(
     oid,
     Status.HYVAKSYMISMENETTELYSSA,
@@ -291,8 +302,9 @@ export async function testHyvaksymisPaatosVaiheApproval(
     toiminto: TilasiirtymaToiminto.HYVAKSY,
   });
   projekti = await loadProjektiFromDatabase(projekti.oid, Status.HYVAKSYTTY);
+  // Draft is cleared after approval — hyvaksymisPaatosVaihe must be undefined in the API response
+  expect(projekti.hyvaksymisPaatosVaihe, "hyvaksymisPaatosVaihe draft should be cleared after approval").to.be.undefined;
   expectToMatchSnapshot("testHyvaksymisPaatosVaiheAfterApproval", {
-    hyvaksymisPaatosVaihe: cleanupHyvaksymisPaatosVaiheTimestamps(projekti.hyvaksymisPaatosVaihe!),
     hyvaksymisPaatosVaiheJulkaisu: cleanupHyvaksymisPaatosVaiheTimestamps(projekti.hyvaksymisPaatosVaiheJulkaisu!),
   });
 

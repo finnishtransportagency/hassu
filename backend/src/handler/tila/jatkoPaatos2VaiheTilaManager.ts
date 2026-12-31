@@ -1,3 +1,4 @@
+// Contains code generated or recommended by Amazon Q
 import { KuulutusJulkaisuTila, NykyinenKayttaja, TilasiirtymaTyyppi, Vaihe } from "hassu-common/graphql/apiModel";
 import { DBProjekti, HyvaksymisPaatosVaihe, JatkoPaatos2VaiheJulkaisu } from "../../database/model";
 import { asiakirjaAdapter } from "../asiakirjaAdapter";
@@ -91,6 +92,14 @@ class JatkoPaatos2VaiheTilaManager extends AbstractHyvaksymisPaatosVaiheTilaMana
     const vaihe = projekti.jatkoPaatos2Vaihe;
     assertIsDefined(vaihe, "Projektilla ei ole jatkoPaatos2Vaihetta");
     return vaihe;
+  }
+
+  getVaiheOrUndefined(projekti: DBProjekti): HyvaksymisPaatosVaihe | undefined {
+    return projekti.jatkoPaatos2Vaihe ?? undefined;
+  }
+
+  async clearDraftAfterApproval(projekti: DBProjekti): Promise<void> {
+    await projektiDatabase.saveProjektiWithoutLocking({ oid: projekti.oid, jatkoPaatos2Vaihe: null });
   }
 
   getVaiheAineisto(projekti: DBProjekti): VaiheTiedostoManager<HyvaksymisPaatosVaihe, JatkoPaatos2VaiheJulkaisu> {

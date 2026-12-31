@@ -181,7 +181,7 @@ export async function testUudelleenkuulutus(
   } = uudelleenKuulutusTiedotVaiheelle[siirtymaTyyppi];
 
   userFixture.loginAsAdmin();
-  await asetaUudelleenkuulutettavaksi(oid, initialStatus, julkaisuKey, tilasiirtymaTyyppi);
+  await asetaUudelleenkuulutettavaksi(oid, initialStatus, julkaisuKey, luonnosKey, tilasiirtymaTyyppi);
   userFixture.logout();
 
   await testPublicAccessToProjekti(
@@ -225,13 +225,24 @@ async function asetaUudelleenkuulutettavaksi(
   oid: string,
   initialStatus: Status,
   julkaisuKey: JulkaisuKey,
+  luonnosKey: LuonnosKey,
   tilasiirtymaTyyppi: TilasiirtymaTyyppi
 ) {
   const projektiUudelleenkuulutettavaksi = await loadProjektiFromDatabase(oid, initialStatus);
   expect(projektiUudelleenkuulutettavaksi[julkaisuKey]).to.be.an("object");
   expect(projektiUudelleenkuulutettavaksi[julkaisuKey]?.tila).to.eq(KuulutusJulkaisuTila.HYVAKSYTTY);
+  // Draft is cleared after approval — assert it is null before uudelleenkuuluta
+  const draftableKeys: LuonnosKey[] = ["nahtavillaoloVaihe", "hyvaksymisPaatosVaihe", "jatkoPaatos1Vaihe", "jatkoPaatos2Vaihe"];
+  if (draftableKeys.includes(luonnosKey)) {
+    expect(projektiUudelleenkuulutettavaksi[luonnosKey], `${luonnosKey} draft should be null before uudelleenkuuluta`).to.be.undefined;
+  }
 
   await api.siirraTila({ oid, tyyppi: tilasiirtymaTyyppi, toiminto: TilasiirtymaToiminto.UUDELLEENKUULUTA });
+  // After uudelleenkuuluta, draft should be restored from julkaisu
+  if (draftableKeys.includes(luonnosKey)) {
+    const projektiAfterUudelleenkuuluta = await loadProjektiFromDatabase(oid, initialStatus);
+    expect(projektiAfterUudelleenkuuluta[luonnosKey], `${luonnosKey} draft should be restored after uudelleenkuuluta`).to.not.be.undefined;
+  }
 }
 
 async function talletaSyytUudelleenkuulutukselleJaLahetaHyvaksyttavaksi(

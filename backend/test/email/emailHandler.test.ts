@@ -58,6 +58,7 @@ describe("emailHandler", () => {
     putNahtavillaoloKuulutusJulkaisuStub = sinon.stub(nahtavillaoloVaiheJulkaisuDatabase, "put");
     putJulkaisutStub = sinon.stub(projektiEntityDatabase, "put");
     saveProjektiStub = sinon.stub(projektiDatabase, "saveProjekti").resolves();
+    sinon.stub(projektiDatabase, "saveProjektiWithoutLocking").resolves();
     publishProjektiFileStub = sinon.stub(fileService, "publishProjektiFile");
     synchronizeProjektiFilesStub = sinon.stub(projektiSchedulerService, "synchronizeProjektiFiles");
     sinon.stub(projektiSchedulerService, "updateProjektiSynchronizationSchedule").resolves();

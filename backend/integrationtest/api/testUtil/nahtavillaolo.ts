@@ -96,9 +96,12 @@ export async function testNahtavillaoloApproval(
   expect(dbProjekti?.nahtavillaoloVaiheJulkaisut?.[dbProjekti.nahtavillaoloVaiheJulkaisut.length - 1].aineistopaketti).to.exist;
   expect(dbProjekti?.nahtavillaoloVaiheJulkaisut?.length).to.eql(julkaisutLengthBeginning + 1);
   expect(dbProjekti?.nahtavillaoloVaiheJulkaisut?.[julkaisutLengthBeginning].tila).to.eql(KuulutusJulkaisuTila.HYVAKSYTTY);
+  // Draft is cleared after approval — nahtavillaoloVaihe must be null in the DB item
+  expect(dbProjekti?.nahtavillaoloVaihe, "nahtavillaoloVaihe draft should be cleared after approval").to.be.undefined;
   const projekti = await loadProjektiFromDatabase(oid, Status.NAHTAVILLAOLO);
+  // API returns undefined for nahtavillaoloVaihe when draft is cleared and julkaisu is HYVAKSYTTY
+  expect(projekti.nahtavillaoloVaihe, "API nahtavillaoloVaihe should be undefined after draft is cleared").to.be.undefined;
   expectToMatchSnapshot("testNahtavillaOloAfterApproval", {
-    nahtavillaoloVaihe: cleanupNahtavillaoloTimestamps(projekti.nahtavillaoloVaihe),
     nahtavillaoloVaiheJulkaisu: cleanupNahtavillaoloTimestamps(projekti.nahtavillaoloVaiheJulkaisu),
   });
   await testPublicAccessToProjekti(projekti.oid, expectedPublicStatus, userFixture, desc, (projektiJulkinen) => {
@@ -191,6 +194,15 @@ export async function testMuokkaaAineistojaNahtavillaolo(
   schedulerMock: SchedulerMock,
   eventSqsClientMock: EventSqsClientMock
 ): Promise<Projekti> {
+  // Draft is cleared after approval — assert it is null before opening muokkaus
+  expect(projekti.nahtavillaoloVaihe, "nahtavillaoloVaihe draft should be null before avaaAineistoMuokkaus").to.be.undefined;
+
+  // Open aineistomuokkaus — this restores the draft from the latest julkaisu via ensureVaiheExists
+  await api.siirraTila({ oid: projekti.oid, tyyppi: TilasiirtymaTyyppi.NAHTAVILLAOLO, toiminto: TilasiirtymaToiminto.AVAA_AINEISTOMUOKKAUS });
+  projekti = await loadProjektiFromDatabase(projekti.oid, Status.NAHTAVILLAOLO);
+  expect(projekti.nahtavillaoloVaihe, "nahtavillaoloVaihe draft should be restored after avaaAineistoMuokkaus").to.not.be.undefined;
+  expect(projekti.nahtavillaoloVaihe?.aineistoMuokkaus, "aineistoMuokkaus should be set after avaaAineistoMuokkaus").to.not.be.null;
+
   const uudetAineistot = velhoToimeksiannot
     .reduce((documents, toimeksianto) => {
       toimeksianto.aineistot
