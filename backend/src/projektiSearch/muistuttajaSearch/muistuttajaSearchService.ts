@@ -54,6 +54,22 @@ class MuistuttajaSearchService {
     return searchResults;
   }
 
+  async getMuutMuistuttajaMaara(oid: string): Promise<number> {
+    log.info("querying muut muistuttaja amount for projekti");
+    const response = await muistuttajaOpenSearchClient.query({
+      query: {
+        bool: {
+          must: [
+            { term: { oid } },
+            { term: { kaytossa: true } },
+            { term: { suomifiLahetys: false } },
+          ],
+        },
+      },
+    });
+    return response?.hits?.total?.value ?? 0;
+  }
+
   async getMuistuttajaMaara(oid: string): Promise<number> {
     log.info("querying muistuttaja amount for projekti");
     const response = await muistuttajaOpenSearchClient.query({

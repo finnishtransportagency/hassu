@@ -76,13 +76,17 @@ export async function haeProjektinTiedottamistiedot(oid: string): Promise<API.Pr
   const projektiFromDB = await projektiDatabase.loadProjektiByOid(oid);
   if (projektiFromDB) {
     const omistajahakuTila = adaptOmistajahakuTila(projektiFromDB);
-    const muistuttajaMaara = await muistuttajaSearchService.getMuistuttajaMaara(oid);
+    const [muistuttajaMaara, muutMuistuttajaMaara] = await Promise.all([
+      muistuttajaSearchService.getMuistuttajaMaara(oid),
+      muistuttajaSearchService.getMuutMuistuttajaMaara(oid),
+    ]);
 
     if (omistajahakuTila === API.OmistajahakuTila.KAYNNISSA) {
       return {
         __typename: "ProjektinTiedottaminen",
         omistajahakuTila,
         muistuttajaMaara,
+        muutMuistuttajaMaara,
         kiinteistotunnusMaara: projektiFromDB.omistajahaku?.kiinteistotunnusMaara ?? null,
         oid,
       };
@@ -94,6 +98,7 @@ export async function haeProjektinTiedottamistiedot(oid: string): Promise<API.Pr
       kiinteistonomistajaMaara: omistajat.length ?? null,
       kiinteistotunnusMaara: new Set(omistajat.filter((o) => o.kiinteistotunnus).map((o) => o.kiinteistotunnus)).size,
       muistuttajaMaara,
+      muutMuistuttajaMaara,
       oid,
     };
   } else {
