@@ -9,6 +9,7 @@ import {
   CachePolicy,
   CfnPublicKey,
   Distribution,
+  HeadersReferrerPolicy,
   KeyGroup,
   LambdaEdgeEventType,
   FunctionEventType,
@@ -16,6 +17,7 @@ import {
   OriginRequestPolicy,
   OriginSslPolicy,
   PriceClass,
+  ResponseHeadersPolicy,
   ViewerProtocolPolicy,
 } from "aws-cdk-lib/aws-cloudfront";
 import { Config } from "./config";
@@ -291,6 +293,31 @@ export class HassuFrontendStack extends Stack {
       cachedMethods: cloudfront.CachedMethods.CACHE_GET_HEAD_OPTIONS,
     };
 
+    const responseHeadersPolicy = new ResponseHeadersPolicy(this, "SecurityHeadersPolicy", {
+      responseHeadersPolicyName: "HassuSecurityHeaders-" + env,
+      securityHeadersBehavior: {
+        contentSecurityPolicy: {
+          contentSecurityPolicy: [
+            "default-src 'self'",
+            "script-src 'self' 'unsafe-inline'",
+            "style-src 'self' 'unsafe-inline'",
+            "img-src 'self' blob: data:",
+            "font-src 'self'",
+            `connect-src 'self' https://${Config.uploadBucketName}.s3.eu-west-1.amazonaws.com`,
+            "frame-src https://www.youtube.com https://player.vimeo.com",
+            "object-src 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+            "frame-ancestors 'none'",
+            "upgrade-insecure-requests",
+          ].join("; "),
+          override: true,
+        },
+        contentTypeOptions: { override: true },
+        referrerPolicy: { referrerPolicy: HeadersReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN, override: true },
+      },
+    });
+
     const newDistribution = new Distribution(this, "NewDistribution", {
       defaultBehavior: {
         ...commonNextBehaviourOptions,
@@ -298,6 +325,7 @@ export class HassuFrontendStack extends Stack {
         edgeLambdas: edgeLambdasV2,
         allowedMethods: AllowedMethods.ALLOW_ALL,
         cachePolicy: nextJsAppCachePolicy,
+        responseHeadersPolicy,
       },
       additionalBehaviors: {
         "/_next/image*": {
