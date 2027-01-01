@@ -26,6 +26,7 @@ import { parameters } from "../aws/parameters";
 import { SuomiFiSanoma } from "../suomifi/suomifiHandler";
 import { DBMuistuttaja, muistuttajaDatabase } from "../database/muistuttajaDatabase";
 import { muistuttajaSearchService } from "../projektiSearch/muistuttajaSearch/muistuttajaSearchService";
+import { adaptDBMuistuttajaToApi } from "../projektiSearch/muistuttajaSearch/muistuttajaSearchAdapter";
 import { adaptMuistutusInput } from "./muistutusAdapter";
 
 function getExpires() {
@@ -154,9 +155,19 @@ class MuistutusHandler {
   async haeMuistuttajat(variables: HaeMuistuttajatQueryVariables): Promise<Muistuttajat> {
     await getProjektiAndCheckPermissions(variables.oid);
     log.info("Haetaan muistuttajatiedot", variables);
-    const muistuttajatResponse = await muistuttajaSearchService.searchMuistuttajat(variables);
-    muistuttajatResponse.muistuttajat.forEach((m) => auditLog.info("Näytetään muistuttajan tiedot", { muistuttajaId: m.id }));
-    return muistuttajatResponse;
+    if (variables.query) {
+      const muistuttajatResponse = await muistuttajaSearchService.searchMuistuttajat(variables);
+      muistuttajatResponse.muistuttajat.forEach((m) => auditLog.info("Näytetään muistuttajan tiedot", { muistuttajaId: m.id }));
+      return muistuttajatResponse;
+    }
+    const kaikki = (await muistuttajaDatabase.haeProjektinKaytossaolevatMuistuttajat(variables.oid))
+      .filter((m) => m.suomifiLahetys === !variables.muutMuistuttajat)
+      .sort((a, b) => (a.sukunimi ?? a.nimi ?? "").localeCompare(b.sukunimi ?? b.nimi ?? ""));
+    const from = variables.from ?? 0;
+    const size = variables.size ?? 10000;
+    const muistuttajat = kaikki.slice(from, from + size).map(adaptDBMuistuttajaToApi);
+    muistuttajat.forEach((m) => auditLog.info("Näytetään muistuttajan tiedot", { muistuttajaId: m.id }));
+    return { __typename: "Muistuttajat", muistuttajat, hakutulosMaara: kaikki.length };
   }
 
   async tallennaMuistuttajat(input: TallennaMuistuttajatMutationVariables) {
@@ -168,8 +179,9 @@ class MuistutusHandler {
       await poistaMuistuttajat(projekti.oid, initialMuistuttajat, input.poistettavatMuistuttajat);
     }
     const sailytettavatMuistuttajat = await haeSailytettavatMuistuttajat(initialMuistuttajat, input.poistettavatMuistuttajat);
+    const allSailytettavat = [...sailytettavatMuistuttajat.muutMuistuttajat, ...sailytettavatMuistuttajat.muistuttajat.filter((m) => m.userCreated)];
     const tallennettavatMuistuttajatInput = input.muutMuistuttajat.filter((muistuttaja) => {
-      if (!muistuttaja.id || sailytettavatMuistuttajat.muutMuistuttajat.some((m) => m.id === muistuttaja.id)) {
+      if (!muistuttaja.id || allSailytettavat.some((m) => m.id === muistuttaja.id)) {
         return true;
       }
       throw new IllegalArgumentError(`Tallennettava muistuttaja id:'${muistuttaja.id}' ei ole muutMuistuttajat listalla`);
@@ -178,7 +190,7 @@ class MuistutusHandler {
     for (const muistuttaja of tallennettavatMuistuttajatInput) {
       let dbMuistuttaja: DBMuistuttaja | undefined;
       if (muistuttaja.id) {
-        dbMuistuttaja = sailytettavatMuistuttajat.muutMuistuttajat.find((m) => m.id === muistuttaja.id);
+        dbMuistuttaja = allSailytettavat.find((m) => m.id === muistuttaja.id);
         if (!dbMuistuttaja) {
           throw new Error("Muistuttajaa " + muistuttaja.id + " ei löydy");
         }
@@ -191,6 +203,7 @@ class MuistutusHandler {
           lisatty: now,
           suomifiLahetys: false,
           kaytossa: true,
+          userCreated: true,
           expires,
         };
         auditLog.info("Lisätään muistuttajan tiedot", { muistuttajaId: dbMuistuttaja.id });
@@ -202,6 +215,8 @@ class MuistutusHandler {
       dbMuistuttaja.postinumero = muistuttaja.postinumero;
       dbMuistuttaja.postitoimipaikka = muistuttaja.paikkakunta;
       dbMuistuttaja.maakoodi = muistuttaja.maakoodi;
+      // Muistuttaja siirtyy Suomi.fi-listalle jos täydelliset osoitetiedot löytyvät
+      dbMuistuttaja.suomifiLahetys = !!(muistuttaja.jakeluosoite && muistuttaja.postinumero && muistuttaja.paikkakunta);
       await getDynamoDBDocumentClient().send(new PutCommand({ TableName: getMuistuttajaTableName(), Item: dbMuistuttaja }));
       ids.push(dbMuistuttaja.id);
     }

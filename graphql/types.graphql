@@ -265,6 +265,7 @@ type OmistajaHaku {
 type ProjektinTiedottaminen {
   oid: String
   muistuttajaMaara: Int
+  muutMuistuttajaMaara: Int
   kiinteistotunnusMaara: Int
   kiinteistonomistajaMaara: Int
   omistajahakuTila: OmistajahakuTila
@@ -1676,6 +1677,7 @@ type Muistuttaja {
   sahkoposti: String
   paivitetty: String
   hasTunnus: Boolean
+  userCreated: Boolean
   viimeisinLahetysaika: String
   viimeisinTila: TiedotettavanLahetyksenTila
   viimeisinLahetysTapa: LahetysTapa

@@ -1508,6 +1508,61 @@ describe("suomifiHandler", () => {
     sinon.restore();
   });
 
+  it("muistuttajan pdf viesti suomi.fi ilman hetua - lahetysTapa KIRJE", async () => {
+    sinon.stub(parameters, "isSuomiFiViestitIntegrationEnabled").resolves(true);
+    const muistuttaja: DBMuistuttaja = {
+      id: "123",
+      expires: 0,
+      lisatty: now().toString(),
+      oid: "1",
+      sahkoposti: "",
+      nimi: "Käsin Lisätty",
+      muistutus: "Muistutus 1",
+      lahiosoite: "Osoite 1",
+      postinumero: "00100",
+      postitoimipaikka: "Helsinki",
+      suomifiLahetys: true,
+      userCreated: true,
+    };
+    const request: SuomiFiRequest = {};
+    const client = mockSuomiFiClient(request, 300);
+    setMockSuomiFiClient(client);
+    const nahtavillaoloVaiheJulkaisut = [{ id: 1 } as unknown as NahtavillaoloVaiheJulkaisu];
+    const dbProjekti: Partial<DBProjektiSlim> = {
+      oid: "1",
+      nahtavillaoloVaihe: { id: 1 },
+      velho: {
+        nimi: "Projektin nimi",
+        asiatunnusVayla: "vayla123",
+        asiatunnusELY: "ely123",
+        tyyppi: ProjektiTyyppi.TIE,
+        vaylamuoto: [],
+        suunnittelustaVastaavaViranomainen: SuunnittelustaVastaavaViranomainen.VAYLAVIRASTO,
+      },
+    };
+    const mock = mockClient(DynamoDBDocumentClient)
+      .on(GetCommand, { TableName: config.projektiMuistuttajaTableName })
+      .resolves({ Item: muistuttaja })
+      .on(GetCommand, { TableName: config.projektiTableName })
+      .resolves({ Item: dbProjekti })
+      .on(QueryCommand, { TableName: config.nahtavillaoloVaiheJulkaisuTableName })
+      .resolves({ Items: nahtavillaoloVaiheJulkaisut });
+    const fileStub = sinon.stub(fileService, "getProjektiFile").resolves(Buffer.from("tiedosto"));
+    const body: SuomiFiSanoma = { oid: "1", muistuttajaId: "123", tyyppi: PublishOrExpireEventType.PUBLISH_NAHTAVILLAOLO };
+    const msg = { Records: [{ body: JSON.stringify(body) }] };
+    await handleEvent(msg as SQSEvent);
+    assert(request.pdfViesti);
+    expect(request.pdfViesti.hetu).to.equal(undefined);
+    expect(request.pdfViesti.nimi).to.equal("Käsin Lisätty");
+    expect(mock.commandCalls(UpdateCommand).length).to.equal(1);
+    const input = mock.commandCalls(UpdateCommand)[0].args[0].input;
+    assert(input.ExpressionAttributeValues);
+    expect(input.ExpressionAttributeValues[":status"][0].tila).to.equal("OK");
+    expect(input.ExpressionAttributeValues[":status"][0].lahetysTapa).to.equal("KIRJE");
+    sinon.restore();
+    fileStub.restore();
+  });
+
   it("test parse elyn laskutustunnisteet", async () => {
     const tunniste = `${SuunnittelustaVastaavaViranomainen.ETELA_POHJANMAAN_ELY}: 1, ${SuunnittelustaVastaavaViranomainen.UUDENMAAN_ELY}:2, ${SuunnittelustaVastaavaViranomainen.LAPIN_ELY}:1, ${SuunnittelustaVastaavaViranomainen.POHJOIS_POHJANMAAN_ELY} :32 `;
     const parsed = parseLaskutus(tunniste);

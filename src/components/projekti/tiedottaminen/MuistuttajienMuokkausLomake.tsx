@@ -1,3 +1,4 @@
+// Contains code generated or recommended by Amazon Q
 import React, { useCallback, useState, FunctionComponent, useMemo } from "react";
 import { Autocomplete, DialogActions, DialogContent, Stack, styled, TextField } from "@mui/material";
 import Button from "@components/button/Button";
@@ -36,6 +37,7 @@ type MuistuttajaRow = Omit<MuistuttajaInput, "maakoodi"> & {
   toBeDeleted: boolean;
   maakoodi: string | null;
   maa: string | null | undefined;
+  userCreated?: boolean | null;
 };
 
 type MuistuttajatFormFields = {
@@ -48,7 +50,18 @@ const PAGE_SIZE = 25;
 
 const mapOmistajaToMuistuttajaRow =
   (...fieldsToSetDefaultsTo: (keyof MuistuttajaInput)[]) =>
-  ({ id, nimi, paikkakunta, jakeluosoite, postinumero, maa, maakoodi, sahkoposti, tiedotustapa }: Muistuttaja): MuistuttajaRow => {
+  ({
+    id,
+    nimi,
+    paikkakunta,
+    jakeluosoite,
+    postinumero,
+    maa,
+    maakoodi,
+    sahkoposti,
+    tiedotustapa,
+    userCreated,
+  }: Muistuttaja): MuistuttajaRow => {
     const omistajaRow: MuistuttajaRow = {
       id,
       nimi,
@@ -60,6 +73,7 @@ const mapOmistajaToMuistuttajaRow =
       tiedotustapa,
       toBeDeleted: false,
       maa,
+      userCreated,
     };
     fieldsToSetDefaultsTo.forEach((key) => {
       omistajaRow[key] = omistajaRow[key] ?? "";
@@ -73,18 +87,19 @@ const mapFormDataForApi: (data: MuistuttajatFormFields) => TallennaMuistuttajatM
   const poistettavatMuistuttajat = [...data.muutMuistuttajat, ...data.suomifiMuistuttajat]
     .filter((omistaja): omistaja is PoistettavaMuistuttaja => !!omistaja.toBeDeleted && !!omistaja.id)
     .map(({ id }) => id);
-  const muutMuistuttajat = data.muutMuistuttajat
-    .filter((omistaja) => !omistaja.toBeDeleted)
-    .map<MuistuttajaInput>(({ id, maakoodi, nimi, paikkakunta, postinumero, sahkoposti, jakeluosoite, tiedotustapa }) => ({
-      id,
-      sahkoposti,
-      jakeluosoite,
-      tiedotustapa,
-      nimi,
-      paikkakunta,
-      postinumero,
-      maakoodi,
-    }));
+  const muutMuistuttajat = [
+    ...data.muutMuistuttajat.filter((omistaja) => !omistaja.toBeDeleted),
+    ...data.suomifiMuistuttajat.filter((omistaja) => !omistaja.toBeDeleted && omistaja.userCreated),
+  ].map<MuistuttajaInput>(({ id, maakoodi, nimi, paikkakunta, postinumero, sahkoposti, jakeluosoite, tiedotustapa }) => ({
+    id,
+    sahkoposti,
+    jakeluosoite,
+    tiedotustapa,
+    nimi,
+    paikkakunta,
+    postinumero,
+    maakoodi,
+  }));
   const variables: TallennaMuistuttajatMutationVariables = {
     oid: data.oid,
     muutMuistuttajat,
@@ -123,7 +138,7 @@ const createPoistaColumn = (
   cell: (context) => (
     <PoistaCell>
       <Controller
-        name={`${fieldArrayName}.${context.row.id}.toBeDeleted`}
+        name={`${fieldArrayName}.${context.row.index}.toBeDeleted`}
         shouldUnregister={false}
         render={({ field: { value, onChange, ...field } }) => (
           <StyledIconButton
@@ -179,33 +194,93 @@ const PoistaCell = styled("span")({ minHeight: "44px", display: "flex", alignIte
 const suomifiColumns: ColumnDef<MuistuttajaRow>[] = [
   {
     header: "Muistuttajan nimi",
-    accessorKey: "nimi",
     id: "muistuttajan_nimi",
     meta: { minWidth: 200, widthFractions: 5 },
+    cell: (context) =>
+      context.row.original.userCreated ? (
+        <TextFieldWithController<MuistuttajatFormFields>
+          autoComplete="off"
+          fullWidth
+          controllerProps={{ name: `suomifiMuistuttajat.${context.row.index}.nimi` }}
+        />
+      ) : (
+        <>{context.row.original.nimi || "-"}</>
+      ),
   },
   {
     header: "Postiosoite",
-    accessorKey: "jakeluosoite",
     id: "postiosoite",
     meta: getSuomifiDefaultColumnMeta(),
+    cell: (context) =>
+      context.row.original.userCreated ? (
+        <TextFieldWithController<MuistuttajatFormFields>
+          autoComplete="off"
+          fullWidth
+          controllerProps={{ name: `suomifiMuistuttajat.${context.row.index}.jakeluosoite` }}
+        />
+      ) : (
+        <>{context.row.original.jakeluosoite || "-"}</>
+      ),
   },
   {
     header: "Postinumero",
-    accessorKey: "postinumero",
     id: "postinumero",
     meta: getSuomifiDefaultColumnMeta(),
+    cell: (context) =>
+      context.row.original.userCreated ? (
+        <TextFieldWithController<MuistuttajatFormFields>
+          autoComplete="off"
+          fullWidth
+          controllerProps={{ name: `suomifiMuistuttajat.${context.row.index}.postinumero` }}
+        />
+      ) : (
+        <>{context.row.original.postinumero || "-"}</>
+      ),
   },
   {
     header: "Postitoimipaikka",
-    accessorKey: "paikkakunta",
     id: "postitoimipaikka",
     meta: getSuomifiDefaultColumnMeta(),
+    cell: (context) =>
+      context.row.original.userCreated ? (
+        <TextFieldWithController<MuistuttajatFormFields>
+          autoComplete="off"
+          fullWidth
+          controllerProps={{ name: `suomifiMuistuttajat.${context.row.index}.paikkakunta` }}
+        />
+      ) : (
+        <>{context.row.original.paikkakunta || "-"}</>
+      ),
   },
   {
     header: "Maa",
-    accessorFn: ({ maakoodi }) => getLocalizedCountryName("fi", maakoodi ?? "FI"),
     id: "maakoodi",
     meta: getSuomifiDefaultColumnMeta(),
+    cell: (context) =>
+      context.row.original.userCreated ? (
+        <Maa fieldArrayName="suomifiMuistuttajat" index={context.row.index} />
+      ) : (
+        <>{getLocalizedCountryName("fi", context.row.original.maakoodi ?? "FI")}</>
+      ),
+  },
+  {
+    header: "Poista",
+    id: "actions",
+    meta: { widthFractions: 2, minWidth: 120 },
+    cell: (context) =>
+      context.row.original.userCreated ? (
+        <PoistaCell>
+          <Controller
+            name={`suomifiMuistuttajat.${context.row.index}.toBeDeleted`}
+            shouldUnregister={false}
+            render={({ field: { value, onChange, ...field } }) => (
+              <StyledIconButton className={value ? "rectangle" : "icon"} type="button" onClick={() => onChange(!value)} {...field}>
+                {value ? "Kumoa poisto" : <FontAwesomeIcon icon="trash" size="lg" />}
+              </StyledIconButton>
+            )}
+          />
+        </PoistaCell>
+      ) : null,
   },
 ];
 
@@ -369,57 +444,75 @@ export const FormContents: FunctionComponent<{
 
   const {
     handleSubmit,
-    getValues,
     formState: { isDirty, isSubmitting },
   } = useFormReturn;
   useLeaveConfirm(!isSubmitting && isDirty);
   const { withLoadingSpinner } = useLoadingSpinner();
 
-  function getRemoveCount() {
-    return getValues().muutMuistuttajat.filter((m) => m.toBeDeleted && m.id).length;
-  }
   const api = useApi();
   const { showErrorMessage, showSuccessMessage } = useSnackbars();
   const router = useRouter();
-  const [poistaDialogOpen, setPoistaDialogOpen] = useState(false);
+  const [resetKey, setResetKey] = useState(0);
+  const [suomifiHakutulosMaara, setSuomifiHakutulosMaara] = useState(initialSearchResponses.suomifi.hakutulosMaara);
+  const [vahvistusInfo, setVahvistusInfo] = useState<{ ylempaan: number; poistettavat: number } | null>(null);
+  const [pendingSubmitData, setPendingSubmitData] = useState<MuistuttajatFormFields | null>(null);
+
+  const doSave = useCallback(
+    async (data: MuistuttajatFormFields) => {
+      let apiData: TallennaMuistuttajatMutationVariables | undefined = undefined;
+      try {
+        apiData = mapFormDataForApi(data);
+      } catch (error) {
+        log.error("Virhe muistuttajatietojen muuttamisessa tallennettavaan muotoon \n", error, data);
+        showErrorMessage("Lomakkeen tietoja ei pystytty muuttamaan tallennettavaan muotoon");
+        return;
+      }
+      try {
+        await api.tallennaMuistuttajat(apiData);
+        // Refetch data from backend to get updated list assignments
+        const suomifi = await api.haeMuistuttajat(projekti.oid, false, undefined, 0, PAGE_SIZE);
+        const muut = await api.haeMuistuttajat(projekti.oid, true, undefined, 0, PAGE_SIZE);
+        useFormReturn.reset({
+          oid: data.oid,
+          suomifiMuistuttajat: suomifi.muistuttajat.map(mapOmistajaToMuistuttajaRow()),
+          muutMuistuttajat: muut.muistuttajat.map(
+            mapOmistajaToMuistuttajaRow("nimi", "jakeluosoite", "postinumero", "paikkakunta", "sahkoposti", "tiedotustapa")
+          ),
+        });
+        setSuomifiHakutulosMaara(suomifi.hakutulosMaara);
+        setResetKey((k) => k + 1);
+        showSuccessMessage("Muistuttajatiedot tallennettu");
+      } catch (error) {
+        log.error("Virhe muistuttajatietojen tallennuksessa: \n", error, apiData);
+      }
+    },
+    [api, projekti.oid, showErrorMessage, showSuccessMessage, useFormReturn]
+  );
+
   const onSubmit = useCallback<SubmitHandler<MuistuttajatFormFields>>(
     (data) => {
-      withLoadingSpinner(
-        (async () => {
-          setPoistaDialogOpen(false);
-          let apiData: TallennaMuistuttajatMutationVariables | undefined = undefined;
-          try {
-            apiData = mapFormDataForApi(data);
-          } catch (error) {
-            log.error("Virhe muistuttajatietojen muuttamisessa tallennettavaan muotoon \n", error, data);
-            showErrorMessage("Lomakkeen tietoja ei pystytty muuttamaan tallennettavaan muotoon");
-          }
-          if (apiData) {
-            try {
-              const ids = await api.tallennaMuistuttajat(apiData);
-              const newData: MuistuttajatFormFields = {
-                oid: data.oid,
-                suomifiMuistuttajat: data.suomifiMuistuttajat.filter((m) => !apiData?.poistettavatMuistuttajat.includes(m.id ?? "")),
-                muutMuistuttajat: data.muutMuistuttajat.filter((m) => !apiData?.poistettavatMuistuttajat.includes(m.id ?? "")),
-              };
-              for (let i = 0; i < ids.length; i++) {
-                if (!newData.muutMuistuttajat[i].id) {
-                  newData.muutMuistuttajat[i].id = ids[i];
-                }
-              }
-              // poistetaan uusi lisätty mutta merkitty poistetuksi
-              newData.muutMuistuttajat = newData.muutMuistuttajat.filter((m) => !(!m.id && m.toBeDeleted));
-              useFormReturn.reset(newData);
-              showSuccessMessage("Muistuttajatiedot tallennettu");
-            } catch (error) {
-              log.error("Virhe muistuttajatietojen tallennuksessa: \n", error, apiData);
-            }
-          }
-        })()
-      );
+      const siirtyvatYlempaan = data.muutMuistuttajat.filter(
+        (m) => !m.toBeDeleted && m.jakeluosoite && m.postinumero && m.paikkakunta
+      ).length;
+      const poistettavat = [...data.muutMuistuttajat, ...data.suomifiMuistuttajat].filter((m) => m.toBeDeleted).length;
+
+      if (siirtyvatYlempaan > 0 || poistettavat > 0) {
+        setVahvistusInfo({ ylempaan: siirtyvatYlempaan, poistettavat });
+        setPendingSubmitData(data);
+      } else {
+        withLoadingSpinner(doSave(data));
+      }
     },
-    [api, showErrorMessage, showSuccessMessage, useFormReturn, withLoadingSpinner]
+    [doSave, withLoadingSpinner]
   );
+
+  const confirmAndSave = useCallback(() => {
+    setVahvistusInfo(null);
+    if (pendingSubmitData) {
+      withLoadingSpinner(doSave(pendingSubmitData));
+      setPendingSubmitData(null);
+    }
+  }, [doSave, pendingSubmitData, withLoadingSpinner]);
 
   const resetAndClose = useCallback(async () => {
     await router.push({ pathname: "/yllapito/projekti/[oid]/tiedottaminen/muistuttajat", query: { oid: projekti.oid } });
@@ -435,8 +528,12 @@ export const FormContents: FunctionComponent<{
               Tällä listalla oleville henkilöille lähetetään automaattisesti ilmoitus hyväksymispäätöksen kuulutuksesta Suomi.fi-palvelun
               kautta. Muistuttajista viedään vastaanottajalista automaattisesti asianhallintaan, kun kuulutus hyväksytään julkaistavaksi.
             </p>
-            {initialSearchResponses.suomifi.hakutulosMaara ? (
-              <SuomifiTaulukko oid={projekti.oid} initialHakutulosMaara={initialSearchResponses.suomifi.hakutulosMaara} />
+            {suomifiHakutulosMaara ? (
+              <SuomifiTaulukko
+                key={`suomifi-${resetKey}`}
+                oid={projekti.oid}
+                initialHakutulosMaara={suomifiHakutulosMaara}
+              />
             ) : (
               <GrayBackgroundText>
                 <p>Suunnitelmaan ei ole lähetetty muistutuksia tunnistautuneena.</p>
@@ -446,10 +543,10 @@ export const FormContents: FunctionComponent<{
           <Section>
             <H3>Muistuttajien tiedotus muilla tavoin</H3>
             <p>
-              Muistutuksen suunnitelmaan on mahdollista jättää myös kirjaamon sähköpostiin, joten on mahdollista, etteivät kaikki
-              muistuttajat ole tunnistautuneet. Voit listata alle nämä muistuttajat ja tiedottaa heitä hyväksymispäätöksestä järjestelmän
-              ulkopuolella. Muistuttajista viedään vastaanottajalista automaattisesti asianhallintaan, kun kuulutus hyväksytään
-              julkaistavaksi.
+              Muistutus suunnitelmaan on mahdollista jättää myös kirjaamon sähköpostiin, joten on mahdollista, etteivät kaikki muistuttajat
+              ole tunnistautuneet. Voit listata alle nämä muistuttajat ja tiedottaa heitä hyväksymispäätöksestä järjestelmän ulkopuolella.
+              Muistuttaja siirtyy Suomi.fi-palvelun kautta tiedotettaviin, jos hänelle lisätään osoitetiedot. Muistuttajista viedään
+              vastaanottajalista automaattisesti asianhallintaan, kun kuulutus hyväksytään julkaistavaksi.
             </p>
             <MuutTaulukko />
           </Section>
@@ -458,23 +555,43 @@ export const FormContents: FunctionComponent<{
               <Button type="button" onClick={resetAndClose}>
                 Palaa listaukseen
               </Button>
-              <Button type="button" onClick={getRemoveCount() > 0 ? () => setPoistaDialogOpen(true) : handleSubmit(onSubmit)} primary>
+              <Button type="button" onClick={handleSubmit(onSubmit)} primary>
                 Tallenna
               </Button>
             </Stack>
           </Section>
         </DialogContent>
       </DialogForm>
-      <HassuDialog open={poistaDialogOpen} title="Muistuttajatietojen tallentaminen" onClose={() => setPoistaDialogOpen(false)}>
+      <HassuDialog
+        open={vahvistusInfo !== null}
+        title="Muistuttajatietojen tallentaminen"
+        onClose={() => {
+          setVahvistusInfo(null);
+          setPendingSubmitData(null);
+        }}
+      >
         <DialogContent>
-          <p>{`Olet poistamassa ${getRemoveCount()} määrä muistuttajia. Tallenna vahvistaaksesi.`}</p>
+          {vahvistusInfo?.poistettavat ? (
+            <p>{`Olet poistamassa ${vahvistusInfo.poistettavat} muistuttaja${vahvistusInfo.poistettavat === 1 ? "n" : "a"}.`}</p>
+          ) : null}
+          {vahvistusInfo?.ylempaan ? (
+            <p>{`${vahvistusInfo.ylempaan} muistuttaja${
+              vahvistusInfo.ylempaan === 1 ? "" : "a"
+            } siirtyy Suomi.fi:n kautta tiedotettavaksi.`}</p>
+          ) : null}
         </DialogContent>
         <DialogActions>
-          <Button type="button" onClick={() => setPoistaDialogOpen(false)}>
-            Peruuta
+          <Button type="button" onClick={confirmAndSave} primary>
+            Jatka
           </Button>
-          <Button type="button" onClick={handleSubmit(onSubmit)} primary>
-            Tallenna
+          <Button
+            type="button"
+            onClick={() => {
+              setVahvistusInfo(null);
+              setPendingSubmitData(null);
+            }}
+          >
+            Peruuta
           </Button>
         </DialogActions>
       </HassuDialog>
@@ -607,6 +724,7 @@ const MuutTaulukko = () => {
             paikkakunta: "",
             maakoodi: null,
             toBeDeleted: false,
+            userCreated: true,
           });
         }}
       >

@@ -18,6 +18,7 @@ import { formatDateTime } from "common/util/dateUtils";
 import ButtonLink from "@components/button/ButtonLink";
 import { PaivamaaraTila } from "@components/PaivamaaraTila";
 import { ViimeisinLahetysHeader } from "@components/projekti/tiedottaminen/ViimeisinLahetysHeader";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 
 export default function Muistuttajat() {
   return (
@@ -181,6 +182,13 @@ const MuistuttajatPage: FunctionComponent<{ projekti: ProjektiLisatiedolla }> = 
           <GrayBackgroundText>
             <p>
               Muistuttajia on yhteensä <b>{projektinTiedottaminen?.muistuttajaMaara ?? 0} henkilöä</b>.
+              {!!projektinTiedottaminen?.muutMuistuttajaMaara && (
+                <>
+                  {" "}
+                  Muilla tavoin tiedotettavia on <b>{projektinTiedottaminen.muutMuistuttajaMaara} henkilöä</b>, heitä täytyy tiedottaa
+                  järjestelmän ulkopuolella.
+                </>
+              )}
             </p>
           </GrayBackgroundText>
         </ContentSpacer>
@@ -198,8 +206,17 @@ const MuistuttajatPage: FunctionComponent<{ projekti: ProjektiLisatiedolla }> = 
         />
         <TiedotettavaHaitari
           oid={projekti.oid}
-          title="Muistuttajien tiedotus muilla tavoin"
-          instructionText="Muistutuksen suunnitelmaan on mahdollista jättää myös kirjaamon sähköpostiin, joten on mahdollista, etteivät kaikki muistuttajat ole tunnistautuneet. Voit listata alle nämä muistuttajat ja tiedottaa heitä hyväksymispäätöksestä järjestelmän ulkopuolella. Muistuttajista viedään vastaanottajalista automaattisesti asianhallintaan, kun kuulutus hyväksytään julkaistavaksi."
+          title={
+            <>
+              Muistuttajien tiedotus muilla tavoin
+              {!!projektinTiedottaminen?.muutMuistuttajaMaara && (
+                <span className="ml-2">
+                  <FontAwesomeIcon icon="exclamation-circle" />
+                </span>
+              )}
+            </>
+          }
+          instructionText="Muistutus suunnitelmaan on mahdollista jättää myös kirjaamon sähköpostiin, joten on mahdollista, etteivät kaikki muistuttajat ole tunnistautuneet. Voit listata alle nämä muistuttajat ja tiedottaa heitä hyväksymispäätöksestä järjestelmän ulkopuolella. Muistuttaja siirtyy Suomi.fi-palvelun kautta tiedotettaviin, jos hänelle lisätään osoitetiedot. Muistuttajista viedään vastaanottajalista automaattisesti asianhallintaan, kun kuulutus hyväksytään julkaistavaksi."
           filterText="Suodata muistuttajia"
           showLessText="Näytä vähemmän muistuttajia"
           showMoreText="Näytä enemmän muistuttajia"

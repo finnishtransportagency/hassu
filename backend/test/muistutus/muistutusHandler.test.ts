@@ -242,7 +242,7 @@ describe("muistutusHandler", () => {
       });
 
       it("should handle deleting and saving of muistuttajat", async () => {
-        const dbMock = initializeDbMockForTallennaTest(oid, muutMuistuttajaIdt, muistuttajaIdt);
+        const dbMock = initializeDbMockForTallennaTest(oid, muutMuistuttajaIdt, muistuttajaIdt, false);
         await muistutusHandler.tallennaMuistuttajat({
           oid,
           muutMuistuttajat: [
@@ -293,6 +293,9 @@ describe("muistutusHandler", () => {
         expect(o2.postinumero).to.be.equal("03300");
         expect(o2.postitoimipaikka).to.be.equal("Parikkala");
         expect(o2.maakoodi).to.be.equal("FI");
+        expect(o2.userCreated).to.be.true;
+        // suomifiLahetys should be true when full address is provided
+        expect(o2.suomifiLahetys).to.be.true;
         expect(dbMock.commandCalls(UpdateCommand).length).to.be.equal(2);
         const updateCommand1 = dbMock.commandCalls(UpdateCommand)[0];
         assert(updateCommand1.args[0].input.ExpressionAttributeValues);
@@ -340,6 +343,28 @@ describe("muistutusHandler", () => {
         );
       });
 
+      it("should allow editing userCreated suomi.fi-tiedotettava muistuttaja", async () => {
+        const dbMock = initializeDbMockForTallennaTest(oid, muutMuistuttajaIdt, muistuttajaIdt, true);
+        await muistutusHandler.tallennaMuistuttajat({
+          oid,
+          muutMuistuttajat: [
+            {
+              id: muistuttajaIdt[0],
+              nimi: "Päivitetty Nimi",
+              maakoodi: "FI",
+              jakeluosoite: "Uusitie 1",
+              paikkakunta: "Tampere",
+              postinumero: "33100",
+            },
+          ],
+          poistettavatMuistuttajat: [],
+        });
+        expect(dbMock.commandCalls(PutCommand).length).to.be.equal(1);
+        const saved = dbMock.commandCalls(PutCommand)[0].args[0].input.Item as DBMuistuttaja;
+        expect(saved.id).to.equal(muistuttajaIdt[0]);
+        expect(saved.suomifiLahetys).to.be.true;
+      });
+
       it("should throw when trying to delete non existent muistuttaja", async () => {
         initializeDbMockForTallennaTest(oid, muutMuistuttajaIdt, muistuttajaIdt);
         await expect(
@@ -354,7 +379,7 @@ describe("muistutusHandler", () => {
   });
 });
 
-function initializeDbMockForTallennaTest(oid: string, muutMuistuttajaIdt: string[], muistuttajaIdt: string[]) {
+function initializeDbMockForTallennaTest(oid: string, muutMuistuttajaIdt: string[], muistuttajaIdt: string[], suomifiUserCreated = false) {
   const dbMock = mockClient(DynamoDBDocumentClient);
   dbMock.on(GetCommand, { TableName: config.projektiTableName }).resolves({
     Item: {
@@ -380,8 +405,8 @@ function initializeDbMockForTallennaTest(oid: string, muutMuistuttajaIdt: string
     })
     .resolves({
       Items: [
-        { id: muistuttajaIdt[0], oid, etunimi: "Teppo", sukunimi: "Tepon sukunimi", suomifiLahetys: true },
-        { id: muistuttajaIdt[1], oid, etunimi: "Marko", sukunimi: "Markon sukunimi", suomifiLahetys: true },
+        { id: muistuttajaIdt[0], oid, etunimi: "Teppo", sukunimi: "Tepon sukunimi", suomifiLahetys: true, userCreated: suomifiUserCreated },
+        { id: muistuttajaIdt[1], oid, etunimi: "Marko", sukunimi: "Markon sukunimi", suomifiLahetys: true, userCreated: suomifiUserCreated },
         { id: muutMuistuttajaIdt[0], oid, nimi: "Jarkko Jakkinen", suomifiLahetys: false },
         { id: muutMuistuttajaIdt[1], oid, nimi: "Sini Sininen", suomifiLahetys: false },
       ],

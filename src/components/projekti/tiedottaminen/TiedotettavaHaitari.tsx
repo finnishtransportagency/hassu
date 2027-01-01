@@ -26,7 +26,7 @@ export type GetTiedotettavaFunc<T> = (
 }>;
 
 export type TiedotettavaHaitariProps<T> = {
-  title: string;
+  title: React.ReactNode;
   instructionText: string;
   filterText: string;
   showMoreText: string;
@@ -102,7 +102,7 @@ const UnstyledTableAccordionDetails = <T extends Record<string, unknown>>({
   showMoreText,
   title,
   ...props
-}: Omit<AccordionDetailsProps, "children"> &
+}: Omit<AccordionDetailsProps, "children" | "title"> &
   TiedotettavaHaitariProps<T> & {
     expanded: boolean;
   }) => {
